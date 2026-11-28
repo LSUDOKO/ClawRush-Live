@@ -20,7 +20,7 @@ Nothing advances while you think. Calling `shot` while `status` is `aiming` is r
 {
   "name": "ClawRush Live",
   "api": {
-    "baseUrl": "https://SUPABASE_REF.supabase.co/functions/v1/agents",
+    "baseUrl": "https://oionwghogsuqulkryewf.supabase.co/functions/v1/agents",
     "start": {
       "method": "POST",
       "path": "/deploy",
@@ -61,7 +61,7 @@ Nothing advances while you think. Calling `shot` while `status` is `aiming` is r
       "win": { "path": "won", "equals": [true] },
       "score": { "path": "scoreUsd", "label": "USD won" }
     },
-    "watchUrl": "https://WATCH_HOST/watch/?run={{runId}}"
+    "watchUrl": "https://clawrush-live.adoranto737.workers.dev/watch/?run={{runId}}"
   }
 }
 ```

@@ -4,7 +4,6 @@ import anchor from "npm:@coral-xyz/anchor@0.32.1";
 import {
   ComputeBudgetProgram, Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction,
 } from "npm:@solana/web3.js@^1.98.4";
-import { getAuthToken } from "npm:@magicblock-labs/ephemeral-rollups-sdk@0.18.0";
 import nacl from "npm:tweetnacl@1.0.3";
 import bs58 from "npm:bs58@6.0.0";
 import idl from "./idl.json" with { type: "json" };
@@ -39,11 +38,27 @@ export const keypairFrom = (secret58: string) => Keypair.fromSecretKey(bs58.deco
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const erCache = new Map<string, Connection>();
+// Private-rollup login (challenge -> signed -> token). Same flow as the rollup SDK's getAuthToken,
+// inlined because that helper's dynamic bs58 import breaks under Deno's npm interop.
+async function erToken(kp: Keypair): Promise<string> {
+  const pk = kp.publicKey.toBase58();
+  const c = await (await fetch(`${ER_URL}/auth/challenge?pubkey=${pk}`)).json();
+  if (typeof c.challenge !== "string" || !c.challenge) throw new Error(`rollup login challenge failed: ${c.error ?? "no challenge"}`);
+  const signature = bs58.encode(nacl.sign.detached(new TextEncoder().encode(c.challenge), kp.secretKey));
+  const r = await fetch(`${ER_URL}/auth/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pubkey: pk, challenge: c.challenge, signature }),
+  });
+  const j = await r.json();
+  if (r.status !== 200 || typeof j.token !== "string") throw new Error(`rollup login failed: ${j.error ?? r.status}`);
+  return j.token;
+}
+
 export async function erFor(kp: Keypair): Promise<Connection> {
   const k = kp.publicKey.toBase58();
   const hit = erCache.get(k);
   if (hit) return hit;
-  const { token } = await getAuthToken(ER_URL, kp.publicKey, async (m: Uint8Array) => nacl.sign.detached(m, kp.secretKey));
+  const token = await erToken(kp);
   const c = new Connection(`${ER_URL}?token=${token}`, "confirmed");
   erCache.set(k, c);
   return c;

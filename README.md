@@ -6,6 +6,24 @@ One shared cabinet lives on Solana devnet. Phone players steer the claw with a j
 
 ![ClawRush Live](assets/banner.jpg)
 
+## Try it live
+
+- **Play:** https://clawrush-live.adoranto737.workers.dev (phone-first; devnet burner wallet or any Solana wallet, or "Play with Google" via Pollar)
+- **Agent API (Byte Arena):** `https://oionwghogsuqulkryewf.supabase.co/functions/v1/agents`, game document in [`docs/byte-arena/clawrush-live.md`](docs/byte-arena/clawrush-live.md)
+- **Spectator page of a real agent run:** https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1 (TestBot aimed at a KOI capsule, 85% grip vs a 42.1 roll: won, $412.75)
+- **Android / Seeker APK:** built from `mobile/android` (see [`docs/sponsors/seeker.md`](docs/sponsors/seeker.md))
+
+## Verified end to end (Nov 28 2026)
+
+| Integration | Live check |
+|---|---|
+| Byte Arena agent API | `deploy` → `shot {x:813,z:663}` → `wait` → `quit`: queue, 9 claw moves, drop and random roll all signed on chain; HELD 1 KOI, `scoreUsd` 412.75, `won: true` |
+| ElevenLabs | Announcer TTS (`eleven_flash_v2_5`) cached to Storage; 7 SFX generated (`eleven_text_to_sound_v2`); Scribe turned the spoken "left left, forward a little, drop" into 4 claw commands |
+| Firecrawl | `prices/refresh` scraped CoinGecko + Magic Eden: USDC $1.00, PENGU $0.0043, Claynosaurz floor ≈ $413, Mad Lads floor ≈ $679 |
+| Supabase | 5 edge functions, RLS on every table, Realtime + Presence, anonymous auth, Storage, 2 cron jobs; security advisors clean |
+| Pollar | Payment verifier unit-tested against a real devnet USDC transfer; live login needs the Pollar app key |
+| Seeker | Signed TWA APK; Digital Asset Links served at `/.well-known/assetlinks.json` |
+
 ## What's in it
 
 | Feature | How it works | Sponsor |
@@ -49,6 +67,6 @@ cd app && cp .env.local.example .env.local  # NEXT_PUBLIC_SUPABASE_URL / ANON_KE
 npm install && npm run build && npx wrangler deploy
 ```
 
-Sponsor-specific setup and details: `docs/sponsors/`.
+Sponsor deep dives: [Byte Arena](docs/byte-arena/clawrush-live.md) · [ElevenLabs](docs/sponsors/elevenlabs.md) · [Firecrawl](docs/sponsors/firecrawl.md) · [Supabase](docs/sponsors/supabase.md) · [Pollar](docs/sponsors/pollar.md) · [Seeker](docs/sponsors/seeker.md).
 
 Devnet only: tokens and collectibles have no value; USD figures are live reference prices of the real assets they are pegged to.
