@@ -16,7 +16,7 @@
 | **Categories** | Games, Consumer, Privacy |
 | **Website** | https://clawrush.pages.dev |
 | **GitHub Repository** | https://github.com/LSUDOKO/ClawRush |
-| **Official Showcase Video** | https://youtu.be/clawrush-official-walkthrough |
+| **Official Showcase Video** | not published (placeholder link removed) |
 | **Primary Explorer Link** | https://explorer.solana.com/tx/5uehoYGrCnNN6obWDi7jrcYunLKzaXwwUDp2KWLE8yxP27LemTe2kDECePG8vn2iVGNpkwnavbe47bhJQfvFM4Vg?cluster=devnet |
 | **Program Address** | `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs` |
 | **Cabinet Config PDA** | `CLaFhSGwWV96RqhR49LoWyxfrJo9e7jQGbeDWTdckWDv` |

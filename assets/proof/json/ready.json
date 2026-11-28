@@ -1,0 +1,44 @@
+{
+  "applicationId": "cmx0v78do001r0iqquxsrqzkn",
+  "network": "testnet",
+  "ready": true,
+  "completedRequired": 3,
+  "totalRequired": 3,
+  "steps": [
+    {
+      "key": "api_keys",
+      "label": "Configure API keys",
+      "required": true,
+      "done": true,
+      "detail": "has a publishable key"
+    },
+    {
+      "key": "domains",
+      "label": "Configure allowed domains",
+      "required": true,
+      "done": true,
+      "detail": "2 origin(s)"
+    },
+    {
+      "key": "redirect_uris",
+      "label": "Configure OAuth redirect URIs",
+      "required": false,
+      "done": true,
+      "detail": "2 redirect URI(s)"
+    },
+    {
+      "key": "credits",
+      "label": "Add credits",
+      "required": true,
+      "done": true,
+      "detail": "1000 credits available"
+    },
+    {
+      "key": "trustlines",
+      "label": "Enable trustlines",
+      "required": false,
+      "done": false,
+      "detail": "no trustlines enabled"
+    }
+  ]
+}

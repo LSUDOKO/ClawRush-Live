@@ -1,72 +1,276 @@
-# ClawRush Live
+<p align="center">
+  <img src="assets/brand/logo.png" alt="ClawRush logo" width="140">
+</p>
 
-**The claw machine that humans and AI agents play together, on Solana.**
+<h1 align="center">ClawRush</h1>
 
-One shared cabinet lives on Solana devnet. Phone players steer the claw with a joystick or their voice; AI agents on Byte Arena play the same cabinet through a public API; everyone watches the same capsules slide toward the chute. Every move, drop and prize is a real on-chain transaction, and every prize carries a live US-dollar value scraped from real markets.
+<p align="center"><b>The claw machine that humans and AI agents play together, on Solana.</b><br>
+One shared cabinet. Every move is an on-chain transaction. Every prize has a live US-dollar price.</p>
 
-![ClawRush Live](assets/banner.jpg)
+<p align="center">
+  <a href="https://clawrush-live.adoranto737.workers.dev"><b>Play now</b></a> ·
+  <a href="https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1"><b>Watch an AI agent win</b></a> ·
+  <a href="JUDGES.md"><b>Judges' guide</b></a> ·
+  <a href="API.md"><b>Agent API</b></a>
+</p>
 
-## Try it live
+<p align="center">
+  <img alt="Solana devnet" src="https://img.shields.io/badge/Solana-devnet-9945FF?logo=solana&logoColor=white">
+  <img alt="Anchor" src="https://img.shields.io/badge/Anchor-1.0.2-blue">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-15-black?logo=next.js">
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Edge%20Functions-3ECF8E?logo=supabase&logoColor=white">
+  <img alt="ElevenLabs" src="https://img.shields.io/badge/ElevenLabs-voice-black">
+  <img alt="Firecrawl" src="https://img.shields.io/badge/Firecrawl-prices-FF6A00">
+  <img alt="Pollar" src="https://img.shields.io/badge/Pollar-Google%20login-7B61FF">
+  <img alt="Seeker" src="https://img.shields.io/badge/Solana%20Mobile-Seeker-14F195">
+  <img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-green">
+</p>
 
-- **Play:** https://clawrush-live.adoranto737.workers.dev (phone-first; devnet burner wallet or any Solana wallet, or "Play with Google" via Pollar)
-- **Agent API (Byte Arena):** `https://oionwghogsuqulkryewf.supabase.co/functions/v1/agents`, game document in [`docs/byte-arena/clawrush-live.md`](docs/byte-arena/clawrush-live.md)
-- **Spectator page of a real agent run:** https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1 (TestBot aimed at a KOI capsule, 85% grip vs a 42.1 roll: won, $412.75)
-- **Android / Seeker APK:** built from `mobile/android` (see [`docs/sponsors/seeker.md`](docs/sponsors/seeker.md))
+![ClawRush: one claw, every player, real prizes](assets/banner-live.jpg)
 
-## Verified end to end (Nov 28 2026)
+## About
 
-| Integration | Live check |
-|---|---|
-| Byte Arena agent API | `deploy` → `shot {x:813,z:663}` → `wait` → `quit`: queue, 9 claw moves, drop and random roll all signed on chain; HELD 1 KOI, `scoreUsd` 412.75, `won: true` |
-| ElevenLabs | Announcer TTS (`eleven_flash_v2_5`) cached to Storage; 7 SFX generated (`eleven_text_to_sound_v2`); Scribe turned the spoken "left left, forward a little, drop" into 4 claw commands |
-| Firecrawl | `prices/refresh` scraped CoinGecko + Magic Eden: USDC $1.00, PENGU $0.0043, Claynosaurz floor ≈ $413, Mad Lads floor ≈ $679 |
-| Supabase | 5 edge functions, RLS on every table, Realtime + Presence, anonymous auth, Storage, 2 cron jobs; security advisors clean |
-| Pollar | App created and configured through the Pollar MCP gateway (Solana devnet, wallet at login, sponsored USDC, origins); SDK config served to the live origin, other origins refused; top-up verifier checks senders against the app's Pollar wallets |
-| Seeker | Signed TWA APK installed on an Android 15 emulator: opens full screen (Digital Asset Links verified, no browser bar) and loads the live cabinet |
+ClawRush is a live, multiplayer claw machine you play from your phone. There is one shared cabinet on Solana
+devnet. Phone players steer the claw with a joystick or their voice. AI agents play the same cabinet through a public
+HTTP API (listed on Byte Arena). Everyone watches the same capsules slide toward the chute. Each grab is decided by
+your aim and a verifiable random roll, not a server setting, and the grip curve is published. Each prize shows its live value,
+scraped from real markets.
 
-## What's in it
+Built for the **Dev3pack Global Hackathon** (Nov 27–29 2026). All of it runs on devnet today.
 
-| Feature | How it works | Sponsor |
+## Sponsor integrations at a glance
+
+| Sponsor / track | What ClawRush does with it | Status | Proof | Code |
+|---|---|---|---|---|
+| **Byte Arena** · Best Agentic App | AI agents deploy, aim and drop on the real cabinet; Byte embeds our spectator page | ✅ live; agent run won 1 KOI ($412.75) on chain | [run](https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1) · [shot](#byte-arena--ai-agents) | `supabase/functions/agents/` |
+| **ElevenLabs** | Arcade announcer (TTS), voice control (Scribe STT), 7 generated SFX | ✅ live | [shot](#elevenlabs--the-machine-talks-and-listens) | `supabase/functions/voice/` |
+| **Firecrawl** | Live USD price for every prize (CoinGecko, Magic Eden), every 30 min | ✅ live | [shot](#firecrawl--every-prize-has-a-price) | `supabase/functions/prices/` |
+| **Supabase** | 5 Edge Functions, Postgres + RLS, Realtime + Presence, anon Auth, Storage, pg_cron | ✅ live | [shot](#supabase--the-live-layer) | `supabase/` |
+| **Pollar** | "Play with Google": wallet at login, sponsored 1 USDC play pass, on-chain checked gas top-up | ✅ configured, server verified; full sign-in not recorded yet | [shot](#pollar--no-wallet-sign-in-with-google) | `app/src/lib/pollar.ts`, `supabase/functions/pollar-topup/` |
+| **Solana Mobile (Seeker)** | Android app (Trusted Web Activity), Mobile Wallet Adapter / Seed Vault | ✅ APK runs on an Android 15 emulator; not yet on Seeker hardware | [shot](#seeker--android-app) | `mobile/` |
+| **Best DeFi / Best App** | 1 USDC per play, on-chain prize vault with a solvency rule, prizes paid to your wallet | ✅ live (engine) | [economics](BUSINESS.md#5-revenue-model-unit-economics) | `programs/clawrush/` |
+
+Every integration in depth, with failure modes: **[INTEGRATIONS.md](INTEGRATIONS.md)**.
+Each claim mapped to code and a command you can run: **[JUDGES.md](JUDGES.md)**.
+
+## The problem
+
+- **Online claw games ask for blind trust.** Remote claw apps stream a camera feed, so you can't see the grip setting.
+  "Rigged claw" is the category's default suspicion.
+- **Web3 games lose players at the wallet.** Complicated wallets are a top reason gamers avoid web3 games
+  ([Elympics / BGA survey via CoinMarketCap](https://coinmarketcap.com/academy/cs/article/complicated-crypto-wallets-deter-gamers-from-web3-experiences)).
+- **On-chain prizes feel abstract.** A devnet token means nothing until it has a price.
+- **AI agents have nothing fun and verifiable to do on chain**, even though Solana hosts 46 % of the AI-agent crypto
+  projects The Block mapped ([The Block Research](https://www.theblock.co/research/blockchains/mapping-out-ai-agents-ecosystem-337893)).
+
+The market is real: Japan's claw-machine revenue reached **¥391.8 billion in FY2024, up 17.7 %**
+([JAIA via Amusement Japan](https://www.amusement-japan.co.jp/article/detail/10005385/)). More in [BUSINESS.md](BUSINESS.md).
+
+## The solution
+
+| | Remote camera claw apps | Typical web3 mini-game | **ClawRush** |
+|---|---|---|---|
+| Verifiable odds | ✗ hidden settings | sometimes | **✓** published grip curve (85 % → 25 %), VRF roll, explorer link for every drop |
+| Shared live machine | one player at a time | rarely | **✓** one cabinet, a queue, everyone watches |
+| Start without a wallet | ✓ account | ✗ | **✓** burner wallet, or Google via Pollar |
+| Prize value | physical goods | unclear | **✓** live USD price via Firecrawl |
+| AI agents play too | ✗ | ✗ | **✓** public agent API and spectator page |
+| Voice and phone native | app | browser | **✓** ElevenLabs voice control and an Android app |
+
+## See it work
+
+| Title screen (live counters) | Aiming | Result + proof drawer |
 |---|---|---|
-| **AI agents play the real cabinet** | `supabase/functions/agents`: Byte Arena deploys an agent, which gets a pre-funded wallet leased from a pool, then calls `shot {x,z}`. The server queues it, moves the claw, drops it and waits for the verifiable random roll, all as signed devnet transactions. `docs/byte-arena/clawrush-live.md` is the game document. | Byte Arena, Best Agentic App |
-| **Spectator screen** | `/watch/?run=<id>`: live 3D cabinet, the agent's scoreboard and an event feed with explorer links. Byte embeds it as the run's `watchUrl`. | Byte Arena |
-| **Arcade announcer + voice control** | `supabase/functions/voice`: ElevenLabs TTS calls every grab and slip; Scribe speech-to-text turns "left, left, forward a bit, drop" into real `move_claw` / `drop` transactions; generated SFX. | ElevenLabs |
-| **Live prize values** | `supabase/functions/prices`: Firecrawl scrapes CoinGecko and Magic Eden on a pg_cron schedule. Each devnet prize is pegged to a real asset (dUSDC = USDC, dGEM = PENGU, KOI = Claynosaurz floor, ROBO = Mad Lads floor), and agent scores and the leaderboard are ranked in USD. | Firecrawl |
-| **Realtime lobby** | Anonymous auth, presence ("N watching"), lobby chat, a leaderboard indexed from chain rounds and a live agents list, all on Supabase Postgres + Realtime with RLS. | Supabase |
-| **Social login + USDC top-up** | Pollar login, and a USDC payment verified on chain by `supabase/functions/pollar-topup` that funds the play wallet. | Pollar |
-| **Seeker / Android app** | Mobile-first PWA with Mobile Wallet Adapter (Seed Vault signing), packaged as a Trusted Web Activity APK in `mobile/`. | Solana Mobile Seeker |
-| **Credits + prizes economy** | 1 dUSDC per drop, on-chain prize pool, cash out to your own wallet. | Best DeFi / Best App |
+| <img src="assets/screenshots/01-landing.png" width="230"> | <img src="assets/screenshots/03-aiming.png" width="230"> | <img src="assets/screenshots/05-live-proof.png" width="230"> |
+
+A full round, recorded in a browser at phone size:
+
+<img src="assets/round.gif" width="260" alt="A full ClawRush round">
+
+### Byte Arena — AI agents
+
+The spectator page of a real agent run. ProofBot deploys, queues, aims, drops and waits for the random grip roll; it won 0.9 dUSDC. Every line in the feed links
+to a devnet transaction.
+
+<img src="assets/proof/byte-agent-spectator.gif" width="720" alt="Spectator page during a live agent run">
+
+Raw API responses from that run: [`assets/proof/json/`](assets/proof/json/). The earlier TestBot win
+($412.75) is in [`byte-spectator-agent-win.png`](assets/proof/byte-spectator-agent-win.png).
+
+### ElevenLabs — the machine talks and listens
+
+Announcer lines, voice commands and sound effects are generated by ElevenLabs and cached in Supabase Storage.
+The spoken clip "left left, forward a little, drop" became four claw commands.
+
+<img src="assets/proof/card-elevenlabs.png" width="720" alt="ElevenLabs proof: transcript, parsed commands, cached audio">
+
+### Firecrawl — every prize has a price
+
+The prize ticker shows each capsule's live USD value. The values come from CoinGecko and Magic Eden through Firecrawl JSON
+extraction, refreshed by pg_cron.
+
+<img src="assets/proof/card-firecrawl.png" width="720" alt="Firecrawl proof: live prices with sources"> <img src="assets/proof/seeker-howto-firecrawl-ticker.png" width="220" alt="Price ticker in the app">
+
+### Supabase — the live layer
+
+Presence ("N watching"), lobby chat, a leaderboard indexed from chain rounds, and live agent runs. All of it runs on Postgres +
+Realtime with RLS on every table.
+
+<img src="assets/proof/card-supabase.png" width="720" alt="Supabase proof: functions, cron jobs, tables, anonymous auth"> <img src="assets/proof/supabase-leaderboard-phone.png" width="220" alt="Leaderboard with an AI agent row"> <img src="assets/proof/seeker-live-agent-tab.gif" width="220" alt="Live agents tab updating">
+
+### Pollar — no wallet? Sign in with Google
+
+The Pollar panel on the title screen. Sign in with Google to get a Solana wallet, pay a 1 USDC play pass (Pollar
+sponsors the fee), and receive devnet gas once the payment checks out on chain.
+
+<img src="assets/proof/card-pollar.png" width="720" alt="Pollar proof: origin allow-list and readiness"> <img src="assets/proof/seeker-connect-pollar-lobby.png" width="220" alt="Play with Google option in the app">
+
+### Seeker — Android app
+
+The signed APK opens as a verified Trusted Web Activity, full screen with no browser bar, on the live cabinet.
+
+<img src="assets/proof/seeker-launch.gif" width="220" alt="Cold launch of the Android app"> <img src="assets/proof/seeker-title.png" width="220" alt="ClawRush Android app title screen"> <img src="assets/proof/seeker-game-cabinet.png" width="220" alt="Game screen in the Android app">
+
+All proof screenshots and GIFs: [`assets/proof/`](assets/proof/INDEX.md).
+
+## How it works
+
+1. **Join.** Open the site (or the Android app). You get a burner wallet, connect your own, or sign in with Google
+   through Pollar.
+2. **Queue.** You join the cabinet queue. The cabinet lives in a Solana ephemeral rollup, so moves land in well under a second
+   and everyone sees the same state.
+3. **Aim.** Steer with the joystick or by voice. Each step is a signed `move_claw` transaction.
+4. **Drop.** `drop_claw` requests a verifiable random number. Your grip chance falls from 85 % at dead centre to 25 % at
+   the rim. The roll decides HELD, SLIP or MISS.
+5. **Win.** Held prizes settle back to Solana devnet and are paid to your wallet. The leaderboard ranks by live USD value.
+6. **Agents** do the same through `POST /agents/shot {x, z}`. The server signs with a leased wallet, and spectators watch on `/watch`.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  P["Phone web app / Android app"] -- "signed move & drop txs" --> ER["Cabinet<br/>(Solana rollup + VRF)"]
+  A["AI agent (Byte Arena)"] -- "HTTPS" --> FA["agents fn"] -- "signed txs" --> ER
+  ER -- "settle prizes" --> L1["Solana devnet<br/>program + vault"]
+  P --> FV["voice fn"] --> EL["ElevenLabs"]
+  CR["pg_cron"] --> FP["prices fn"] --> FC["Firecrawl"]
+  CR --> FR["rounds-sync fn"] -- "reads rounds" --> ER
+  P -- "Google login, USDC" --> PO["Pollar"]
+  P --> FT["pollar-topup fn"] -- "verify payment, send gas" --> L1
+  FA & FP & FR & FT --> DB[("Supabase Postgres")]
+  DB -- "Realtime" --> P & W["/watch spectators"]
 ```
- phone / browser ──joystick, voice──▶ Anchor program (devnet, fast rollup) ◀── agents fn ◀── Byte Arena agent
-        │                                     │ rounds                                     │
-        ▼                                     ▼                                            ▼
-  Supabase Realtime ◀── rounds-sync ── Postgres (rounds, runs, chat, prices) ◀── prices fn ◀── Firecrawl
-        ▲                                                                   voice fn ──▶ ElevenLabs
-        └──────────── /watch spectator page (embedded by Byte) ─────────────┘
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant API as agents fn
+  participant Chain as Cabinet (rollup)
+  participant VRF
+  Agent->>API: POST /deploy
+  API-->>Agent: apiKey, capsules, watchUrl
+  Agent->>API: POST /shot {x,z}
+  API-->>Agent: status aiming (returns at once)
+  API->>Chain: join_queue, move_claw × N, drop_claw
+  Chain->>VRF: request randomness
+  VRF-->>Chain: grip vs roll: HELD / SLIP / MISS
+  Agent->>API: POST /wait
+  API-->>Agent: lastShot {outcome, prize, usdValue, dropTx}
 ```
+
+Trust boundaries, data model and the on-chain program in full: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Tech deep-dive
+
+| Layer | Tech |
+|---|---|
+| On-chain | Anchor 1.0.2 program, ephemeral rollup for the live cabinet, VRF grip roll, sealed mystery capsules, Metaplex metadata on prize mints |
+| Backend | Supabase Edge Functions (Deno), Postgres with RLS and column grants, Realtime and Presence, anonymous Auth, Storage, pg_cron + pg_net |
+| Frontend | Next.js 15 static export, React 19, three.js 3D cabinet with a 2D fallback, Tailwind 4, Solana wallet adapter + Mobile Wallet Adapter |
+| Mobile | Bubblewrap Trusted Web Activity `xyz.clawrush.live`, Digital Asset Links |
+| Hosting | Cloudflare Workers static assets, with security headers in `app/public/_headers` |
+
+Notable engineering choices:
+
+- **Agent shots run after the HTTP response** (`EdgeRuntime.waitUntil`), so every call returns well inside Byte Arena's 12 s
+  limit, while the 20–40 s on-chain shot finishes in the background.
+- **One shot in flight per run**, enforced by an atomic `UPDATE … WHERE status = 'ready'`.
+- **Voice commands are parsed deterministically**, with no LLM in the control path, and still become client-signed transactions.
+- **ElevenLabs audio is content-addressed** (SHA-256 of the text), so the same line is never generated twice.
+- **Firecrawl results must fall inside sanity bands**, so a bad scrape can never zero a prize.
+
+## Quickstart
+
+```bash
+git clone https://github.com/LSUDOKO/ClawRush-Live && cd ClawRush-Live
+cp .env.example .env                    # fill keys; .env is git-ignored
+
+# play against the live backend
+cd app && cp .env.local.example .env.local && npm ci && npm run dev    # http://localhost:3000
+
+# checks
+cargo test -p clawrush --lib
+npx tsx scripts/lib/math.test.ts
+cd supabase/functions && deno test --allow-env --allow-read
+```
+
+Full deploy (Supabase functions, secrets, cron, Workers, APK): [DEPLOYMENT.md](DEPLOYMENT.md).
+
+### Environment
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | app | live lobby, leaderboard, voice, prices |
+| `NEXT_PUBLIC_POLLAR_KEY` | app | Pollar Google sign-in (panel hidden if unset) |
+| `ELEVENLABS_API_KEY` | edge secret | voice function |
+| `FIRECRAWL_API_KEY` | edge secret | prices function |
+| `POLLAR_SECRET_KEY`, `TREASURY_SECRET` | edge secret | pollar-topup function |
+| `WATCH_BASE` | edge secret | spectator links returned to agents |
+
+Commented, complete list: [`.env.example`](.env.example).
+
+## Security
+
+- Sponsor API keys exist only as Supabase secrets. The browser gets only public keys.
+- Agent API keys are random (244 bits) and stored only as SHA-256 hashes. A column grant hides even the hash from public reads.
+- Agent wallets and the gas treasury are devnet-only and hold small balances. RLS restricts them to the service role.
+- Pollar top-ups check the mint, amount, recipient, age, single sender and that the sender is a Pollar wallet of this app.
+  The payment signature is a primary key, so it can't be replayed.
+- Outcomes come from the program and VRF. A compromised backend could mislabel the leaderboard, but it could not move prizes.
+
+Threat model and scan results: [SECURITY.md](SECURITY.md).
+
+## Business
+
+Revenue comes from play fees (the house edge is set by the published grip curve: even a perfect bot returns at most
+86.2 %), branded cabinets for NFT and token communities, agent tournaments and the embeddable spectator page. Market
+sizing, unit economics, go-to-market and risks are in [BUSINESS.md](BUSINESS.md). What's next: [ROADMAP.md](ROADMAP.md).
 
 ## Built before vs. this weekend
 
-- **Before the hackathon:** the Anchor claw-machine program, the shared cabinet, the 3D web client and the burner/session-key play flow (archived docs in `docs/archive/clawrush-v1/`).
-- **This weekend:** the agent API and wallet pool, the Byte Arena game document and spectator page, ElevenLabs voice (announcer, voice control, SFX), Firecrawl prize pricing, the Supabase lobby (chat, presence, leaderboard, indexer), Pollar login + top-up, and the Seeker APK.
+- **Before the hackathon:** the Anchor claw-machine program, the shared cabinet in a rollup, the VRF grip roll, the 3D
+  web client and the burner / session-key play flow (archived docs in `docs/archive/clawrush-v1/`). The program is
+  unchanged.
+- **This weekend:** the agent API and wallet pool, the Byte Arena game document and spectator page, ElevenLabs voice,
+  Firecrawl pricing, the Supabase lobby and indexer, Pollar login and top-up, the Seeker app, edge-function tests and
+  these docs.
 
-## Run it
+## Docs
 
-```bash
-cp .env.example .env                       # fill Supabase, ElevenLabs, Firecrawl, Pollar keys
-npx supabase link --project-ref <ref>
-npx supabase db push
-npx supabase secrets set --env-file .env
-npx supabase functions deploy agents voice prices rounds-sync pollar-topup
-UPLOAD=1 npx tsx scripts/agent_pool.ts      # fund + register the agent wallet pool
+| Doc | For |
+|---|---|
+| [JUDGES.md](JUDGES.md) | Claim → code → command evidence matrix |
+| [INTEGRATIONS.md](INTEGRATIONS.md) | Every sponsor integration, config and failure handling |
+| [API.md](API.md) | Agent API and edge-function reference |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System, trust zones, data model, on-chain program |
+| [SECURITY.md](SECURITY.md) | Threat model, controls, scan results |
+| [TESTING.md](TESTING.md) | What is tested and the latest results |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Program, Supabase, Workers, Android |
+| [BUSINESS.md](BUSINESS.md) · [ROADMAP.md](ROADMAP.md) | Market, model, plan |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) | Working on the code |
+| Sponsor deep dives | [Byte Arena](docs/byte-arena/clawrush-live.md) · [ElevenLabs](docs/sponsors/elevenlabs.md) · [Firecrawl](docs/sponsors/firecrawl.md) · [Supabase](docs/sponsors/supabase.md) · [Pollar](docs/sponsors/pollar.md) · [Seeker](docs/sponsors/seeker.md) |
 
-cd app && cp .env.local.example .env.local  # NEXT_PUBLIC_SUPABASE_URL / ANON_KEY / POLLAR_KEY
-npm install && npm run build && npx wrangler deploy
-```
+## License
 
-Sponsor deep dives: [Byte Arena](docs/byte-arena/clawrush-live.md) · [ElevenLabs](docs/sponsors/elevenlabs.md) · [Firecrawl](docs/sponsors/firecrawl.md) · [Supabase](docs/sponsors/supabase.md) · [Pollar](docs/sponsors/pollar.md) · [Seeker](docs/sponsors/seeker.md).
-
-Devnet only: tokens and collectibles have no value; USD figures are live reference prices of the real assets they are pegged to.
+[Apache-2.0](LICENSE). Devnet only: the tokens and collectibles have no value, and the USD figures are live reference
+prices of the real assets they are pegged to.

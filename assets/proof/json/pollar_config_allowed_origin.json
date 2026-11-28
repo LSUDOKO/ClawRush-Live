@@ -1,0 +1,38 @@
+{
+ "content": {
+  "application": {
+   "name": "ClawRush Live",
+   "network": "testnet",
+   "chains": [
+    "SOLANA"
+   ],
+   "walletProvisioning": "NONE",
+   "walletCustodyMode": "INTERNAL",
+   "signConfirmation": {
+    "mode": "PROMPT",
+    "windowSeconds": 300,
+    "maxUsd": "50"
+   },
+   "support": {
+    "email": "support@pollar.xyz",
+    "url": null
+   }
+  },
+  "styles": {
+   "theme": "light",
+   "providers": {
+    "x": false,
+    "apple": false,
+    "github": false,
+    "google": true,
+    "discord": false
+   },
+   "accentColor": "#005DB4",
+   "emailEnabled": true,
+   "embeddedWallets": true,
+   "authentikEnabled": false
+  }
+ },
+ "code": "SDK_APPLICATION_CONFIG",
+ "success": true
+}

@@ -1,9 +1,10 @@
 # Deployment
 
-ClawRush has three parts: an Anchor program on Solana devnet, a cabinet delegated to the MagicBlock TEE Ephemeral
-Rollup, and a static Next.js app on Cloudflare Pages. All of it is devnet. Never point any of it at mainnet.
+ClawRush has four parts: an Anchor program on Solana devnet, a cabinet delegated to the MagicBlock TEE Ephemeral
+Rollup, a Supabase project (edge functions, Postgres, Realtime, Storage, cron) and a static Next.js app on Cloudflare
+Workers, plus an Android TWA. All of it is devnet. Never point any of it at mainnet.
 
-Live: https://clawrush.pages.dev · program `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs` · cabinet 1
+Live: https://clawrush-live.adoranto737.workers.dev · Supabase `oionwghogsuqulkryewf` · program `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs` · cabinet 1
 (config `CLaFhSGw…`, state `EUK77P9z…`).
 
 ## Secrets
@@ -80,40 +81,92 @@ keys/keeper.json`, done by the owner). If the secret is missing, the job fails o
 
 Key paths are file paths, never key material.
 
-## 3. App (Cloudflare Pages, static export)
+## 3. Supabase (functions, database, cron)
 
-`app/next.config.ts` sets `output: "export"`, so `next build` writes a static site to `app/out`. Nothing runs on a
-server.
+```bash
+npx supabase login                                   # or SUPABASE_ACCESS_TOKEN in the environment
+npx supabase link --project-ref oionwghogsuqulkryewf
+npx supabase db push                                 # supabase/migrations/*
+npx supabase config push                             # anonymous sign-ins (supabase/config.toml)
+# secrets: values come from .env, never typed into the shell history
+set -a; . ./.env; set +a
+npx supabase secrets set ELEVENLABS_API_KEY="$ELEVENLABS_API_KEY" FIRECRAWL_API_KEY="$FIRECRAWL_API_KEY" \
+  POLLAR_SECRET_KEY="$POLLAR_SECRET_KEY" WATCH_BASE=https://clawrush-live.adoranto737.workers.dev
+npx supabase secrets set TREASURY_SECRET="$(node -e 'const b=require("bs58");console.log((b.default??b).encode(Uint8Array.from(require("./keys/treasury.json"))))')"
+npx supabase functions deploy agents voice prices rounds-sync pollar-topup --use-api
+UPLOAD=1 npx tsx scripts/agent_pool.ts               # fund + register the agent wallet pool
+```
+
+`--use-api` deploys without Docker. All functions have `verify_jwt = false` (`supabase/config.toml`): each one checks
+its own callers (agent bearer key, on-chain payment, or nothing to protect). `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` are injected by the platform. Cron jobs are created by
+`supabase/migrations/20261128010000_prices_cron.sql` (`prices-refresh` every 30 min, `rounds-sync` every minute).
+
+Function secrets (full list with comments in `.env.example`):
+
+| Secret | Function | Required |
+|---|---|---|
+| `ELEVENLABS_API_KEY` (+ optional `ELEVENLABS_VOICE_ID`) | voice | yes |
+| `FIRECRAWL_API_KEY` | prices | yes |
+| `TREASURY_SECRET` | pollar-topup | yes |
+| `POLLAR_SECRET_KEY` | pollar-topup | recommended (sender check) |
+| `WATCH_BASE` | agents | yes (spectator links) |
+| `ER_URL`, `SOLANA_RPC`, `POLLAR_SOLANA_RPC`, `USDC_MINT`, `PLAY_PASS_USDC`, `TOPUP_LAMPORTS` | various | optional, devnet defaults |
+
+## 4. App (Cloudflare Workers static assets)
+
+`app/next.config.ts` sets `output: "export"`, so `next build` writes a static site to `app/out`, served by the Worker
+`clawrush-live` (`app/wrangler.jsonc`). Security headers and the Byte Arena iframe policy are in `app/public/_headers`.
 
 ```bash
 cd app
-npm install
+npm ci
 npm run lint
 npm run build
-npx wrangler pages deploy out --project-name clawrush --branch main
+npx wrangler deploy
 ```
 
-Environment variables read by the app (both optional, both baked in at build time):
+Environment variables (baked in at build time, all public):
 
 | Variable | Default | Read in |
 |---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | unset = live layer hidden | `app/src/lib/supabase.ts` |
+| `NEXT_PUBLIC_POLLAR_KEY` | unset = Pollar panel hidden | `app/src/lib/pollar.ts` |
+| `NEXT_PUBLIC_POLLAR_USDC_MINT`, `NEXT_PUBLIC_POLLAR_TREASURY` | devnet USDC / treasury | `app/src/lib/pollar.ts` |
 | `NEXT_PUBLIC_BASE_URL` | `https://api.devnet.solana.com` | `app/src/lib/chain.ts` |
 | `NEXT_PUBLIC_ER_URL` | `https://devnet-tee.magicblock.app` | `app/src/lib/chain.ts` |
 
 The cabinet, mints and program ID come from `app/src/lib/devnet.json`, which `scripts/export_app_config.ts`
-generates. The app needs no secrets. The opt-in burner wallet and the session key are created in the visitor's
-browser and stay in `localStorage`.
+generates. The opt-in burner wallet and the session key are created in the visitor's browser and stay in `localStorage`.
 
-Hosting note (decision 15): `wrangler pages project create` now defaults to Workers, so the Pages project was
-created with `--force`. `app/wrangler.jsonc` belongs to an earlier Worker deploy of the same build.
+## 5. Android / Seeker app
 
-## 4. Check a deploy
+Build steps and signing are in [docs/sponsors/seeker.md](docs/sponsors/seeker.md). The APK only wraps the live site, so
+web deploys update the phone app; rebuild only when name, icon or version change. Check Digital Asset Links:
 
 ```bash
-cd app && AIM=1 URL=https://clawrush.pages.dev KEY=../keys/webtest.json OUT=<scratch dir> node e2e/round.mjs
+curl -sI https://clawrush-live.adoranto737.workers.dev/.well-known/assetlinks.json | grep -i content-type   # application/json
+adb install -r mobile/dist/clawrush-live.apk
+```
+
+## 6. Check a deploy
+
+```bash
+cd app && AIM=1 URL=https://clawrush-live.adoranto737.workers.dev KEY=../keys/webtest.json OUT=<scratch dir> node e2e/round.mjs
 ```
 
 This plays a real round in headless Chrome at 390×844, idles through a turn to check that the app clears it, then
 cashes out. It prints explorer links. `KEY` is a funded devnet test key from `keys/` (git-ignored).
 
-Offline CI (`.github/workflows/ci.yml`): Rust math tests, the TS math port, and app lint + build. No devnet, no secrets.
+Live smoke checks (no secrets needed):
+
+```bash
+F=https://oionwghogsuqulkryewf.supabase.co/functions/v1
+curl -s $F/prices | jq '.rows[] | {mint, usd}'                      # Firecrawl prices
+curl -s -X POST $F/rounds-sync | jq                               # indexer
+curl -s $F/agents/state | jq .error                                # 401 message without a bearer key
+curl -sI "https://clawrush-live.adoranto737.workers.dev/watch/?run=x" | grep -i content-security   # Byte iframe policy
+```
+
+Offline CI (`.github/workflows/ci.yml`): Rust math tests, the TS math port, Deno check + tests for the edge functions,
+and app lint + build. No devnet, no secrets.

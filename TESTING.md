@@ -12,7 +12,40 @@ Devnet results are against the **deployed** program. The lead upgraded it at abo
 
 All results below come from runs on **2026-11-27, IST afternoon** (UTC times are in the logs and in `docs/INVARIANTS.md`), unless a row says otherwise.
 
-## Results summary (2026-11-27)
+## Latest run (2026-11-29, hackathon build)
+
+All checks run on a local Linux machine with Deno 2.9.8. The Deno tests are offline: Firecrawl and Solana are replaced
+by fakes that return realistic responses, except one live devnet check that is opt-in.
+
+| Check | Command | Result |
+|---|---|---|
+| Rust math unit tests | `cargo test -p clawrush --lib` | **21 passed, 0 failed** (54 s incl. compile) |
+| TS math port parity | `npx tsx scripts/lib/math.test.ts` | **all vectors match math.rs** |
+| Edge functions type-check | `cd supabase/functions && deno check */index.ts` | **all 5 ok** |
+| Edge functions lint | `deno lint` | **17 files, 0 problems** (`no-import-prefix` disabled in `deno.json`: it only flags the `npm:` import style) |
+| Edge functions tests | `deno test --allow-env --allow-read` | **28 passed, 0 failed, 1 ignored** (the live check below), 9 s |
+| Pollar verifier, live devnet | `NETWORK_TESTS=1 deno test -A pollar-topup/verify_test.ts` | **7 passed** against a real devnet USDC transfer |
+| App lint | `cd app && npm run lint` | **0 errors, 1 warning** (`react-hooks/exhaustive-deps`, `Game.tsx:215`) |
+| App build | `cd app && npm run build` | **passed** (static export, 153 s) |
+
+Edge-function tests by file:
+
+| File | Tests | Covers |
+|---|---|---|
+| `agents/logic_test.ts` | 8 | shot parsing (numbers and numeric strings in 0..1000; rejects missing, `null`, `""`, booleans, out-of-range, non-object bodies), callsign cleaning, stale-aiming detection, USD scoring with token decimals, state shape (active capsules only, mystery contents hidden, `won` flag, finished runs can't shoot, turn from the agent's view) |
+| `voice/parse_test.ts` | 7 | one 80-unit step per direction, Scribe homophones ("write" = right), size words, counts (capped at 12), the real live Scribe transcript → 4 commands, nothing after a drop runs, junk / empty / non-English gives no commands |
+| `prices/scrape_test.ts` | 4 | number parsing and range checks, every peg priced with NFT floors × SOL/USD, an implausible value fails only its own peg and is never written, no SOL price leaves floors failed but coin pegs updated |
+| `rounds-sync/row_test.ts` | 3 | a held collectible valued at the Firecrawl floor, slips and misses carry no value, a held prize with no price snapshot gets `null`, never a guess |
+| `pollar-topup/verify_test.ts` | 6 + 1 live | exact and over-payment accepted; underpaid, failed, missing, stale and timeless txs rejected; wrong mint rejected; USDC into a non-ATA treasury account rejected; two senders rejected; live: a real devnet transfer verified and wrong mint / receiver rejected |
+
+Live end-to-end checks of the deployed system (Nov 28 2026) are listed in [JUDGES.md](JUDGES.md#2-claim-to-code-evidence-matrix):
+an agent run won 1 KOI on chain, Scribe parsed a spoken clip into 4 commands, Firecrawl refreshed all 4 prices, and the
+APK opened as a verified TWA on an Android 15 emulator.
+
+Not automated yet: a full Pollar Google sign-in + payment in a browser, the 3D client in headless Chrome during the
+agent run (the headless GPU crashes), and Seeker hardware.
+
+## Engine results (2026-11-27)
 
 | Suite | Command | Result |
 |---|---|---|
@@ -108,6 +141,7 @@ Earlier evidence for whole rounds, not re-run today: `docs/DEVNET_ROUNDS.md` rec
 
 ```bash
 # offline
+cd supabase/functions && deno test --allow-env --allow-read && cd ../..
 cargo test -p clawrush --lib
 npx tsx scripts/lib/math.test.ts
 

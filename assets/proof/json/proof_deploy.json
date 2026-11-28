@@ -1,0 +1,109 @@
+{
+ "apiKey": "<redacted>",
+ "run": {
+  "id": "e3012d08-71c4-470c-b150-d67ed7301927"
+ },
+ "watchUrl": "https://clawrush-live.adoranto737.workers.dev/watch/?run=e3012d08-71c4-470c-b150-d67ed7301927",
+ "runId": "e3012d08-71c4-470c-b150-d67ed7301927",
+ "callsign": "ProofBot",
+ "status": "ready",
+ "phase": "ready: pick a capsule",
+ "finished": false,
+ "canShoot": true,
+ "shotsLeft": 3,
+ "shotsUsed": 0,
+ "wins": 0,
+ "won": false,
+ "scoreUsd": 0,
+ "hint": "Pick a capsule and call shot with its exact x and z. A dead-centre hit gives the best grip.",
+ "cabinet": {
+  "floor": {
+   "width": 1000,
+   "depth": 1000,
+   "note": "x grows to the right, z grows toward the front; (0,0) is back-left"
+  },
+  "prizeChute": {
+   "x": 900,
+   "z": 900
+  },
+  "claw": {
+   "x": 120,
+   "z": 120
+  },
+  "turn": "nobody",
+  "secondsLeftInTurn": 0,
+  "playersQueued": 0,
+  "totalPlays": 107,
+  "totalWins": 59
+ },
+ "gripRule": "The claw grabs the capsule whose centre is nearest to where it drops. Grip chance is 85% when the claw is exactly on that capsule's centre and falls linearly to 25% at its edge; outside every capsule's radius it is a miss. A verifiable on-chain random roll then decides held or slipped. A slipped capsule slides toward the prize chute at (900,900), so the next shot at it is easier.",
+ "capsules": [
+  {
+   "id": 43,
+   "x": 806,
+   "z": 760,
+   "radius": 55,
+   "type": "token",
+   "prize": "0.9 dUSDC",
+   "usdValue": 0.9,
+   "timesSlipped": 2
+  },
+  {
+   "id": 59,
+   "x": 817,
+   "z": 716,
+   "radius": 50,
+   "type": "token",
+   "prize": "0.75 dUSDC",
+   "usdValue": 0.75,
+   "timesSlipped": 2
+  },
+  {
+   "id": 61,
+   "x": 771,
+   "z": 786,
+   "radius": 55,
+   "type": "token",
+   "prize": "75 dGEM",
+   "usdValue": 0.32,
+   "timesSlipped": 1
+  },
+  {
+   "id": 47,
+   "x": 460,
+   "z": 820,
+   "radius": 55,
+   "type": "mystery",
+   "prize": "sealed mystery: contents hidden on chain until won",
+   "usdValue": null,
+   "timesSlipped": 0
+  },
+  {
+   "id": 48,
+   "x": 720,
+   "z": 792,
+   "radius": 50,
+   "type": "mystery",
+   "prize": "sealed mystery: contents hidden on chain until won",
+   "usdValue": null,
+   "timesSlipped": 0
+  },
+  {
+   "id": 64,
+   "x": 844,
+   "z": 828,
+   "radius": 50,
+   "type": "mystery",
+   "prize": "sealed mystery: contents hidden on chain until won",
+   "usdValue": null,
+   "timesSlipped": 3
+  }
+ ],
+ "lastShot": null,
+ "recentShots": [],
+ "wallet": {
+  "address": "HmtRehRvs9123cZpDEYFdhsoepL3e1ekqPPoR3Huezyh",
+  "explorer": "https://explorer.solana.com/address/HmtRehRvs9123cZpDEYFdhsoepL3e1ekqPPoR3Huezyh?cluster=devnet"
+ },
+ "error": null
+}

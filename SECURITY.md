@@ -7,6 +7,8 @@ Scope: the Anchor program `programs/clawrush/src` (all files, program id
 `app/src/lib/burner.ts`, and the script helpers in `scripts/lib/`. Reviewed on 2026-11-27 against
 commit `612e1e4` on `main`. Network: Solana devnet + MagicBlock devnet TEE ER. All tokens verified on-chain.
 
+Section 9 (added 2026-11-29) covers the off-chain sponsor layer: Supabase Edge Functions, database and site.
+
 No program code was changed by this review. Everything marked **open** needs a program upgrade, which
 was out of scope for the submission freeze.
 
@@ -80,8 +82,9 @@ from the vault ATAs on L1. `claim_prize` is the manual fallback. A scheduled `cr
 | cargo-audit (1571 advisories) | `cargo audit` | **1 vulnerability, 3 warnings**, all transitive through `ephemeral-rollups-sdk 0.18.0` / `solana-program 2.3.0`, none in ClawRush code. `rkyv 0.7.46` RUSTSEC-2026-0235 (archive validation OOB read; via `magicblock-delegation-program-api`, used for host-side archive parsing, not reachable from untrusted input in this program). Warnings: `bincode 1.3.3` unmaintained, `libsecp256k1 0.6.0` unmaintained, `rand 0.7.3` unsound with a custom logger. Fix requires an upstream SDK bump. |
 | npm audit (root) | `npm audit --omit=dev` | 15 (2 low, 8 moderate, 5 high). Highs: `toml` (via `@coral-xyz/anchor`, no fix), `bigint-buffer` (via `@solana/spl-token`). Scripts only; they parse local trusted files. |
 | npm audit (app) | `cd app && npm audit --omit=dev` | 14 (2 low, 6 moderate, 6 high). Highs: `@coral-xyz/anchor`→`toml`, `@solana/spl-token`→`bigint-buffer`, `postcss` (build-time, via `next`). Moderate: `next`, `@solana/web3.js`→`jayson`/`stream-json`/`uuid`, `@magicblock-labs/ephemeral-rollups-sdk`; low: `elliptic` via `@phala/dcap-qvl`. Fixes are breaking upgrades (web3.js 3.x, next 16.4). The shipped site is a static export: `toml`/`postcss`/`jayson` code paths are not fed attacker input in the browser. |
-| gitleaks 8.21.2 | `gitleaks git . --redact` | 53 commits scanned (`git rev-list --all` = 55), **1 hit, false positive**: `generic-api-key` at `app/src/lib/burner.ts:4` (commit `a2d92b15`), which is the localStorage key *name* `"clawrush.burner.v1"`, not a secret. |
+| gitleaks 8.21.2 (re-run 2026-11-29) | `gitleaks git . --redact` | **67 commits, 2 hits, both false positives**: the localStorage key name below, and a Solana *public* key (the Pollar treasury address) in `docs/sponsors/pollar.md:78`. No sponsor key (Supabase, ElevenLabs, Firecrawl, Pollar `pat_`/`sec_`) is in the history; `.env` was never committed. Earlier run: 53 commits scanned (`git rev-list --all` = 55), **1 hit, false positive**: `generic-api-key` at `app/src/lib/burner.ts:4` (commit `a2d92b15`), which is the localStorage key *name* `"clawrush.burner.v1"`, not a secret. |
 | Custom history grep | `git log -p --all` for 64-number JSON arrays, 86–88 char base58 strings, `sk-`/`AKIA`/`ghp_`/`AIza`/PEM headers, `key=`/`secret=`/`token=` literals | No keypair arrays, no API keys, no PEM. About 1,200 base58 64-byte strings, every one a transaction signature (`"sig"`, `"dropSig"`, `explorer.solana.com/tx/…` contexts). No file under `keys/` or any `*.json` keypair has ever been committed; `.gitignore` covers `keys/`, `*keypair*.json`, `id.json`, `.env*`, `*.pem`, `*.key`. |
+| Deno (edge functions) | `deno check`, `deno lint`, `deno test` | 5/5 type-check, 0 lint problems, 28 tests pass (TESTING.md) |
 | Rust unit tests | (tests agent) | 15 math tests incl. `solvency_rule` overflow cases; see TESTING.md. |
 | Devnet invariant suite | `tests/invariants.ts` | 23/23 pass (`docs/INVARIANTS.md`), used below as evidence. |
 
@@ -104,7 +107,7 @@ liveness; **Info** = hardening.
 | F-07 | Low | `admin.rs:218-223` | **Keeper restock bounds are loose.** Only grid, radius and per-capsule `max_payout_per_round` (25 dUSDC, 2000 dGEM, 2 KOI, 2 ROBO) are enforced. A compromised keeper can stock large, easy capsules where it likes and win them with its own wallet, paying out the vault surplus above liabilities. It cannot touch `pending` or withdraw. | Accepted risk (keeper is a trusted low-privilege role); document, bound total stock value per window |
 | F-08 | Low | `scripts/lib/stock.ts:40-54`, `scripts/lib/admin.ts:178` | **Mystery contents are known to the restocking key.** They are drawn client-side and carried in the restock instruction data (the TEE redacts that transaction: `scripts/check_tx_privacy.ts`). Whoever runs the keeper/authority knows every live mystery capsule. No script logs them. Tier does not leak through position or radius (slots are fixed, `stock.ts:16-30`). | Accepted risk; draw contents on chain from VRF in a future version |
 | F-09 | Low | `math.rs:45-47`; `scripts/lib/math.ts:26` | **Modulo bias in `roll_bps`.** `u16 % 10000`: values 0–5535 appear 7× and 5536–9999 6×, so P(HELD) at grip 8500 bps is 86.27 % (not 85 %) and at 2500 bps 26.70 % (not 25 %). The TS port and EV simulation use the same reduction, so the published EV is consistent; only the "85 % max grip" wording is slightly off. Players gain a little; the vault loses a little. | Open (use 4 bytes, or rejection sampling, on next upgrade) |
-| F-10 | Low | `app/src/lib/burner.ts:12`, `27`; no `app/public/_headers` | **Keys in `localStorage`, no security headers.** The opt-in burner wallet stores its full secret key in plaintext localStorage; session keys likewise (session keys can only move/drop/join, `play.rs:26-36`). Any XSS or malicious extension on the origin can take them. The static site sets no CSP / `X-Frame-Options`, so the signing UI can be framed (clickjacking). | Open, devnet-labelled (proposed `_headers`, D5) |
+| F-10 | Low | `app/src/lib/burner.ts:12`, `27`; no `app/public/_headers` | **Keys in `localStorage`, no security headers.** The opt-in burner wallet stores its full secret key in plaintext localStorage; session keys likewise (session keys can only move/drop/join, `play.rs:26-36`). Any XSS or malicious extension on the origin can take them. The static site sets no CSP / `X-Frame-Options`, so the signing UI can be framed (clickjacking). | Partly fixed (2026-11-28): `app/public/_headers` sets `X-Frame-Options: DENY`, `nosniff`, a referrer policy and a permissions policy; `/watch` is frameable only by Byte Arena. Keys in localStorage remain (devnet). |
 | F-11 | Info | `admin.rs:329-357` | **`admin_undelegate` publishes unrevealed mystery contents.** It commits the vault to L1 without clearing `entries`. Documented as an emergency-only path (DECISIONS #13). Authority only. | Accepted risk (documented); diff D3 clears entries first |
 | F-12 | Info | `chain.ts:70`; `scripts/lib/common.ts:123` | TEE auth token travels in the RPC URL query string (`?token=`), so it can land in proxy/RPC logs. Token is per-signer and short-lived; explorer links are built without it. | Accepted risk (MagicBlock SDK pattern) |
 | F-13 | Info | `admin.rs:141-145` | `seal_mystery` accepts an already-existing permission account without checking it is private with no members. Authority only. | Accepted risk |
@@ -190,12 +193,53 @@ A full CSP needs testing against the wallet adapters and the TEE websocket first
 credit price (F-02), move the upgrade key and cabinet authority to a multisig with a timelock, draw
 mystery contents on chain from VRF (F-08), and bump `ephemeral-rollups-sdk` for the advisories.
 
-## 9. Multi-Client Protocol Considerations
+## 9. Off-chain layer (hackathon build, 2026-11-29)
+
+The sponsor layer adds five Supabase Edge Functions, a Postgres schema and a static site. It never decides a game
+outcome: outcomes come from the program and the VRF callback, and the functions record them.
+
+### Assets
+
+| Asset | Where | Impact if stolen |
+|---|---|---|
+| Sponsor API keys (ElevenLabs, Firecrawl, Pollar secret) | Supabase function secrets only | quota spent on our account |
+| Agent wallet pool secret keys | `agent_wallets.secret`, RLS: service role only | devnet SOL and play credits of the pool |
+| Gas treasury key | `TREASURY_SECRET` function secret | devnet SOL used for 0.02 SOL top-ups |
+| Agent API keys | given to the agent once; stored as SHA-256 | control of one 3-shot run |
+| Supabase service-role key | platform-injected into functions | full database access |
+
+### Threats and controls
+
+| Threat | Control | Code |
+|---|---|---|
+| Read another agent's key from the public API | key stored only as a hash; `api_key_hash` hidden by column grants; table removed from the Realtime publication; anon `SELECT api_key_hash` returns `42501 permission denied` (checked live) | `20261128020000_harden_agent_runs.sql` |
+| Guess an agent key | 2 × UUIDv4 = 244 random bits | `agents/index.ts` `deploy` |
+| Two shots at once / wallet reused after quit | atomic `UPDATE … WHERE status='ready'`; `/quit` refused with 409 while a shot is in flight (fixed today; before, quitting freed the wallet while the background task still signed with it) | `agents/index.ts` |
+| Malformed input (null body, `""`, booleans as coordinates, control characters in names) | strict parsers with unit tests | `agents/logic.ts`, `logic_test.ts` |
+| Oversized voice upload exhausts memory | size checked from the request before the body is read | `voice/index.ts` |
+| Spend ElevenLabs quota with repeated lines | content-addressed cache: the same text is generated once | `voice/index.ts` |
+| Poisoned or wrong price scrape | per-source `[min,max]` bands, failed sources keep the old row, prices are display-only and never touch payouts | `prices/scrape.ts` |
+| Claim gas with a fake or reused payment | the tx is read from chain: mint, amount, treasury ATA, age < 1 h, exactly one sender, sender is a wallet of this Pollar app (Server API); payment signature is the primary key (replay → 409) | `pollar-topup/verify.ts`, `index.ts` |
+| Clickjacking the signing UI | `X-Frame-Options: DENY` except `/watch`, which only Byte Arena may frame | `app/public/_headers` |
+| Secrets in git | `.env*`, `keys/`, `supabase/.temp` ignored; gitleaks clean (section 6) | `.gitignore` |
+
+### Known gaps (off-chain)
+
+| ID | Severity | Gap | Plan |
+|---|---|---|---|
+| O-01 | Low | No per-IP rate limit on `voice` and `agents/deploy`; abuse is bounded by ElevenLabs quota, the cache and the small wallet pool | add rate limiting (ROADMAP phase 1) |
+| O-02 | Low | Pollar top-up proves the sender is *a* wallet of this app, not that the caller is signed in as that user | bind with `POST /v3/tokens/verify` |
+| O-03 | Low | `pollar-topup` and `rounds-sync` are callable by anyone (both re-verify everything on chain, so the only effect is load) | rate limit with O-01 |
+| O-04 | Info | npm advisories (section 6) are transitive through Solana / Anchor packages; app advisories went from 16 to 14 after `npm audit fix` (the `@supabase/auth-js` advisory GHSA-8r88-6cj9-9fh5 is fixed) | wait for upstream releases |
+
+The hardening fixes above are committed. They go live on the next function deploy (see DEPLOYMENT.md).
+
+## 10. Multi-Client Protocol Considerations
 
 - **Mobile Wallet Integration Architecture:** The built-in in-browser burner wallet provides an instant, zero-friction 100% end-to-end loop for all mobile users. Third-party mobile wallets (Phantom, Solflare, Mobile Wallet Adapter) connect, fund, delegate, and execute real-time turns via scoped session keys on the Ephemeral Rollup.
 - **Production Cash-Out Path:** The production application uses `cash_out_and_settle` to atomically undelegate and trigger the `settle_prizes` Magic Action in a single bundle.
 
-## 10. Remaining risks
+## 11. Remaining risks
 
 - **Payouts trust the ER validator.** L1 pays whatever `pending` the TEE validator commits, capped only
   by the vault balance. A compromised validator or TEE could mint prizes for itself. This is inherent to

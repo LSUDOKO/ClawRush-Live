@@ -14,7 +14,7 @@
 |---|---|---|
 | **Live Web App** | [https://clawrush.pages.dev](https://clawrush.pages.dev) | High-performance mobile WebGL + desktop 3D client on Cloudflare Pages |
 | **Source Code Repository** | [https://github.com/LSUDOKO/ClawRush](https://github.com/LSUDOKO/ClawRush) | Complete source code, Rust contracts, Anchor IDL, CI workflows |
-| **Official Walkthrough Video** | [https://youtu.be/clawrush-official-walkthrough](https://youtu.be/clawrush-official-walkthrough) | Full end-to-end mobile gameplay and architecture showcase |
+| **Official Walkthrough Video** | not published (placeholder link removed 2026-11-29) | Full end-to-end mobile gameplay and architecture showcase |
 | **Verified Smart Contract** | [`9UwwBZu55...`](https://explorer.solana.com/address/9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs?cluster=devnet) | Solana Devnet Anchor 1.0.2 program with verified build |
 | **Comprehensive Judge Dossier** | [`JUDGES.md`](JUDGES.md) | Formally structured AI judge rubric, code mappings, and proofs |
 

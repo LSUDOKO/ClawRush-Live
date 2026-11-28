@@ -11,10 +11,11 @@ Toolchain and devnet setup: [DEPLOYMENT.md](DEPLOYMENT.md). The code layout is i
 ```bash
 cargo test -p clawrush --lib          # grip / slip / solvency math
 npx tsx scripts/lib/math.test.ts      # TS port still matches math.rs
+cd supabase/functions && deno check */index.ts && deno test --allow-env --allow-read   # edge functions
 cd app && npm run lint && npm run build
 ```
 
-CI runs the same three checks (`.github/workflows/ci.yml`). Devnet suites (`tests/invariants.ts`,
+CI runs the same checks (`.github/workflows/ci.yml`). Devnet suites (`tests/invariants.ts`,
 `scripts/e2e_*.ts`) send real transactions, so run them by hand against the test cabinet (`CABINET_ID=2`). See
 [TESTING.md](TESTING.md).
 
@@ -29,6 +30,9 @@ CI runs the same three checks (`.github/workflows/ci.yml`). Devnet suites (`test
 - **No mocks in the play path.** If something is simulated, label it in the UI and the docs.
 - **Never commit secrets.** `keys/`, keypair JSON and `.env*` are git-ignored. Check `git status` before you commit.
 - Emit an event for every state change worth tracing, and add a named error for every new rejection.
+- **Edge functions never decide outcomes.** They record what the chain decided. Keep pure logic in testable modules
+  (`agents/logic.ts`, `pollar-topup/verify.ts`) with `*_test.ts` next to them.
+- **Sponsor keys stay server-side.** The browser only gets public keys (Supabase anon, Pollar publishable).
 - Record notable trade-offs in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Reporting security issues

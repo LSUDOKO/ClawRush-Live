@@ -2,11 +2,39 @@
 
 Format based on [Keep a Changelog](https://keepachangelog.com/). Built from `git log --oneline` and summarised by area.
 
+## [2.0.0] - 2026-11-29
+
+Dev3pack Global Hackathon submission. Same on-chain engine (program unchanged); new sponsor layer. Devnet only.
+Live at https://clawrush-live.adoranto737.workers.dev.
+
+### Added
+- **Agent API** (`supabase/functions/agents`): deploy / state / shot / wait / quit, leased devnet wallet pool
+  (`scripts/agent_pool.ts`), background on-chain shots, Byte Arena game document (`docs/byte-arena/clawrush-live.md`).
+- **Spectator page** `/watch/?run=<id>` (3D cabinet + live event feed), embeddable by Byte Arena (`frame-ancestors`).
+- **ElevenLabs** (`supabase/functions/voice`): announcer TTS, Scribe voice commands → claw transactions, generated SFX,
+  Storage cache; `VoiceButton` in the game.
+- **Firecrawl** (`supabase/functions/prices`): live USD values for every prize, pg_cron every 30 min, `PrizeTicker`.
+- **Supabase lobby**: anonymous auth, presence counter, chat, leaderboard indexed from chain (`rounds-sync`), live
+  agent list (`LivePanel`).
+- **Pollar**: Google sign-in → Solana wallet → sponsored 1 USDC play pass; `pollar-topup` verifies the payment on chain
+  and sends devnet gas; app configured through the Pollar MCP gateway.
+- **Android / Seeker** Trusted Web Activity `xyz.clawrush.live` with Digital Asset Links.
+- Docs: `INTEGRATIONS.md`, `JUDGES.md`, `API.md`, `BUSINESS.md`, `ROADMAP.md`, sponsor deep dives in `docs/sponsors/`,
+  proof screenshots and GIFs in `assets/proof/`.
+
+### Fixed
+- Rollup login under Deno: the SDK's `getAuthToken` failed (`bs58.encode is not a function`); the same challenge/sign
+  flow is now inlined in `supabase/functions/_shared/game.ts`.
+- Agent runs stuck in `aiming` after a function restart are reset by `/wait` after 180 s.
+
+### Security
+- `agent_runs` exposed through a `security_invoker` view with column grants that hide `api_key_hash`; removed from the
+  Realtime publication; `pg_net` moved out of `public` (`20261128020000_harden_agent_runs.sql`).
+
 ## [1.0.0] - 2026-11-27
 
 MagicBlock Solana Blitz v10 submission (theme: Entertainment Finance). Devnet only. Live at
-https://clawrush.pages.dev. Program `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs`.
-Official Showcase Video: [Watch System Walkthrough](https://youtu.be/clawrush-official-walkthrough).
+https://clawrush.pages.dev (since moved to https://clawrush-live.adoranto737.workers.dev). Program `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs`.
 
 ### Program (Anchor, MagicBlock ER)
 - Shared cabinet on the MagicBlock TEE Ephemeral Rollup: queue, 15 s turns, `move_claw`, drop, and

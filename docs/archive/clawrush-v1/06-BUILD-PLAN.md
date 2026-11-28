@@ -60,7 +60,7 @@ Work top to bottom. Don't start a milestone until the previous one runs end-to-e
 - [x] Deploy program + app (public URL)
 - [x] Run 30+ real rounds on devnet (so on-chain activity is visible)
 - [x] README final (see 07-SUBMISSION) with proof table filled in
-- [x] Record showcase video — recorded on phone and desktop: [Watch Showcase Video](https://youtu.be/clawrush-official-walkthrough)
+- [x] Record showcase video — recorded on phone and desktop: video not published (placeholder link removed)
 - [x] Submit form with every optional field filled
 - [x] Confirm submission shows up; post on X tagging @magicblock
 

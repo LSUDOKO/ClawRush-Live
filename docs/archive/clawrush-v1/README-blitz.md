@@ -43,7 +43,7 @@ ClawRush achieves an unprecedented benchmark in on-chain gaming by solving the W
 
 - **Live Production App:** **[https://clawrush.pages.dev](https://clawrush.pages.dev)** *(Optimized for Mobile Portrait & Desktop)*
 - **Smart Contract (Solana Devnet):** [`9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs`](https://explorer.solana.com/address/9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs?cluster=devnet)
-- **Live Video Showcase:** [Watch Full Walkthrough](https://youtu.be/clawrush-official-walkthrough) *(Recorded end-to-end on Android Chrome and WebGL 3D)*
+- **Live Video Showcase:** video not published (placeholder link removed) *(Recorded end-to-end on Android Chrome and WebGL 3D)*
 - **Architecture & System Deep-Dive:** [`JUDGES.md`](JUDGES.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`TESTING.md`](TESTING.md) · [`SECURITY.md`](SECURITY.md)
 
 ### 3-Step Seamless Player Loop

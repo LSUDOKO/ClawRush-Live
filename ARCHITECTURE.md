@@ -1,9 +1,110 @@
 # ClawRush architecture (as built)
 
 This file describes the deployed program `9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs` and the app at
-https://clawrush.pages.dev. Everything here was read from the code. [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md)
+https://clawrush-live.adoranto737.workers.dev. Everything here was read from the code. [docs/03-ARCHITECTURE.md](docs/03-ARCHITECTURE.md)
 is the original design: it has the grip formula and the invariant list, but its account section predates the build.
 Trade-offs: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## System overview
+
+ClawRush has three layers. The **on-chain engine** decides every outcome. The **Supabase layer** connects the sponsor
+services to the engine and never decides an outcome. The **clients** (phone web app, Android app, AI agents, spectators)
+only read state and sign transactions.
+
+```mermaid
+flowchart TB
+  subgraph Clients["Clients (untrusted)"]
+    WEB["Phone web app<br/>Next.js static export<br/>Cloudflare Workers"]
+    APK["Android / Seeker app<br/>TWA + Mobile Wallet Adapter"]
+    AG["AI agents<br/>Byte Arena or any HTTP client"]
+    SP["Spectators<br/>/watch page, embedded by Byte"]
+  end
+  subgraph Supa["Supabase (trusted for off-chain data only)"]
+    FA["agents fn<br/>leases wallets, signs shots"]
+    FV["voice fn"]
+    FP["prices fn"]
+    FR["rounds-sync fn"]
+    FT["pollar-topup fn"]
+    DB[("Postgres + RLS<br/>runs, events, rounds,<br/>prices, chat, topups")]
+    RT["Realtime + Presence"]
+    ST["Storage: voice bucket"]
+    CR["pg_cron"]
+  end
+  subgraph Chain["Solana devnet (source of truth)"]
+    ER["Cabinet in ephemeral rollup<br/>queue, moves, drops"]
+    VRF["VRF grip roll"]
+    L1["Program + prize vault + payouts"]
+  end
+  subgraph Ext["Sponsor APIs"]
+    EL["ElevenLabs<br/>TTS, Scribe, SFX"]
+    FC["Firecrawl<br/>CoinGecko, Magic Eden"]
+    PO["Pollar<br/>Google login, USDC wallet"]
+  end
+  WEB -- "signed move/drop txs" --> ER
+  APK -- "signed txs via Seed Vault" --> ER
+  AG -- "HTTPS + bearer key" --> FA
+  FA -- "signed txs (leased wallet)" --> ER
+  ER --> VRF --> ER
+  ER -- "commit / settle" --> L1
+  WEB --> FV --> EL
+  FV --> ST
+  CR --> FP --> FC
+  CR --> FR
+  FR -- "reads last round" --> ER
+  WEB -- "Google sign-in, USDC pay" --> PO
+  PO -- "USDC transfer" --> L1
+  WEB --> FT
+  FT -- "verify payment, send gas" --> L1
+  FT -- "sender check" --> PO
+  FA & FP & FR & FT --> DB
+  DB --> RT --> WEB & SP
+  SP -- "reads cabinet" --> ER
+```
+
+**Trust zones.** Outcomes (grip, slip, prize) are computed by the program from the VRF value; Supabase only records them.
+A compromised Supabase could lie in the leaderboard or chat, but could not change who won a prize or move vault funds.
+The one off-chain custody point is the agent wallet pool (devnet SOL and play credits) and the treasury key that sends
+0.02 SOL gas top-ups; both are edge secrets with small, devnet-only balances.
+
+### Agent shot lifecycle
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant Fn as agents fn
+  participant DB as Postgres
+  participant ER as Rollup
+  participant VRF
+  Agent->>Fn: POST /shot {x,z}
+  Fn->>DB: UPDATE status=aiming WHERE status=ready (atomic claim)
+  Fn-->>Agent: 200 state (aiming)
+  Note over Fn: EdgeRuntime.waitUntil
+  Fn->>ER: join_queue (if not in queue)
+  loop until our turn (≤ 100 s)
+    Fn->>ER: read cabinet
+  end
+  Fn->>ER: move_claw × N (≤ 80 units each)
+  Fn->>ER: drop_claw
+  ER->>VRF: request randomness
+  VRF-->>ER: callback: grip vs roll → HELD / SLIP / MISS
+  Fn->>ER: read last round (≤ 40 s)
+  Fn->>DB: run_events + result + score_usd (Firecrawl price)
+  Agent->>Fn: POST /wait → status ready
+```
+
+### Data model (Supabase)
+
+| Table / view | Key columns | Written by | Read by |
+|---|---|---|---|
+| `agent_wallets` | `pubkey`, `secret`, `leased_until`, `leased_run` | `scripts/agent_pool.ts`, agents fn | agents fn only (RLS: service role) |
+| `agent_runs` | `id`, `api_key_hash`, `callsign`, `wallet`, `status`, `phase`, `shots_*`, `wins`, `score_usd`, `last_result`, `history` | agents fn | public via `agent_runs_public` (no key hash) |
+| `run_events` | `run_id`, `kind`, `text`, `sig`, `layer` | agents fn | `/watch` (Realtime), lobby |
+| `rounds` | `round` (PK), `player`, `is_agent`, `callsign`, `outcome`, `mint`, `amount`, `usd_value`, `grip_bps`, `roll_bps`, `align_err_bps` | rounds-sync | `leaderboard` view |
+| `prize_prices` | `mint`, `usd`, `source_url`, `evidence`, `fetched_at` | prices fn | app ticker, agents, rounds-sync |
+| `chat_messages` | `user_id`, `name`, `text` | browser (RLS: own `auth.uid()`) | lobby (Realtime) |
+| `pollar_topups` | `payment_sig` (PK), `pollar_wallet`, `play_wallet`, `usdc_amount`, `status`, `topup_sigs` | pollar-topup fn | service role only |
+
+Schema: `supabase/migrations/`.
 
 ## MagicBlock primitives used
 
@@ -195,3 +296,8 @@ pays later. Both paths zero `pending`.
 | `scripts/keeper.ts` | Restocks below `MIN_ACTIVE` (authority or keeper key) | Restock is bounded by `restock_core` |
 | `.github/workflows/keeper.yml` | Runs one keeper pass every 10 min with `KEEPER_KEYPAIR` | Keeper key can only restock |
 | `scripts/crank.ts` | Schedules / ticks / watches the ER crank | `crank_tick` is idempotent |
+| `supabase/functions/agents` | Agent API: leases a devnet wallet, signs queue/move/drop for the agent | Holds agent-pool keys (devnet, small balances); outcomes still come from chain |
+| `supabase/functions/voice` | ElevenLabs TTS / STT / SFX, cached in Storage | Holds the ElevenLabs key; voice commands become client-signed txs |
+| `supabase/functions/prices` | Firecrawl scrape → `prize_prices` | Display values only; never touches payouts |
+| `supabase/functions/rounds-sync` | Indexes resolved rounds for the leaderboard | Re-reads chain; caller input ignored |
+| `supabase/functions/pollar-topup` | Verifies a Pollar USDC payment on chain, sends 0.02 SOL gas | Holds the treasury key (devnet); replay-protected by primary key |
