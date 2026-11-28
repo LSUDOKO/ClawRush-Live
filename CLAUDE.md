@@ -1,4 +1,15 @@
-# CLAUDE.md — ClawRush
+# CLAUDE.md — ClawRush Live
+
+> ClawRush Live = the v1 ClawRush engine (below, unchanged on chain) + sponsor integrations for the
+> Dev3pack Global Hackathon (Nov 27–29 2026): Byte Arena agent API (`supabase/functions/agents`),
+> ElevenLabs voice (`voice`), Firecrawl prize prices (`prices`), Supabase lobby/leaderboard
+> (`rounds-sync`, migrations), Pollar login + top-up (`pollar-topup`), Seeker TWA (`mobile/`).
+> Pitch leads with the sponsors; the rollup/VRF engine is infrastructure, not the headline.
+> v1 hackathon docs moved to `docs/archive/clawrush-v1/`. Sponsor docs: `docs/sponsors/`.
+> Edge functions: `cd supabase/functions && deno check <fn>/index.ts`. Spectator page: `/watch/?run=<id>`.
+
+---
+
 
 > Read this file first. Then read the files in `docs/` in number order before writing code.
 
@@ -19,13 +30,13 @@ collectibles and tokens instead of plush toys."*
 
 | File | What's in it |
 |---|---|
-| `docs/01-HACKATHON.md` | Hackathon facts: theme, prizes, rules, judging, deadline, submission form |
-| `docs/02-PRODUCT.md` | Concept, game loop, features (core vs cut), competitor analysis (arclaw) |
+| `docs/archive/clawrush-v1/01-HACKATHON.md` | Hackathon facts: theme, prizes, rules, judging, deadline, submission form |
+| `docs/archive/clawrush-v1/02-PRODUCT.md` | Concept, game loop, features (core vs cut), competitor analysis (arclaw) |
 | `docs/03-ARCHITECTURE.md` | On-chain design: accounts, instructions, grip math, privacy, settlement, security |
 | `docs/04-ECONOMICS.md` | Payout math, solvency rules, EV simulation script spec |
 | `docs/05-FRONTEND.md` | Mobile arcade UI, controls, proof drawer, sound, state sync |
-| `docs/06-BUILD-PLAN.md` | Milestones with checkboxes, "deadline cut" vs "full" scope |
-| `docs/07-SUBMISSION.md` | Form fields, README outline, demo video script, final checklist |
+| `docs/archive/clawrush-v1/06-BUILD-PLAN.md` | Milestones with checkboxes, "deadline cut" vs "full" scope |
+| `docs/archive/clawrush-v1/07-SUBMISSION.md` | Form fields, README outline, demo video script, final checklist |
 | `README.md` | Public README draft for the GitHub repo (judges read this) |
 
 ## Non-negotiable rules
@@ -37,7 +48,7 @@ collectibles and tokens instead of plush toys."*
    with an explorer link. If something is simulated, label it clearly in the UI and README.
 3. **Devnet is fine.** The submission page checks recent devnet *or* mainnet activity.
 4. **Scope discipline.** Ship the core loop end-to-end before any polish or stretch feature.
-   Cut list lives in `docs/02-PRODUCT.md` — do not build cut features unless the user asks.
+   Cut list lives in `docs/archive/clawrush-v1/02-PRODUCT.md` — do not build cut features unless the user asks.
 5. **Fixed-point math only on-chain.** No floats in Rust programs. Use basis points (bps, 0–10_000) and
    integer grid units.
 6. **Session keys are scoped.** A session key may only sign `move_claw`, `drop_claw`, `join_queue`.
@@ -101,7 +112,7 @@ npx tsx scripts/e2e_magic_action.ts                # one-signature payout e2e
 CABINET_ID=1 npx tsx scripts/e2e_public_drop.ts    # public drop + keeper role e2e (MYSTERY=1 ROUNDS=4 to aim at mystery)
 cd app && AIM=1 URL=<deploy url> KEY=../keys/webtest.json OUT=<scratch dir> node e2e/round.mjs   # browser round (OUT defaults to committed shots)
 cd app && npm run dev | npm run lint | npm run build
-cd app && npx wrangler pages deploy out --project-name clawrush --branch main
+cd app && npx wrangler deploy   # worker "clawrush-live", assets ./out
 # Node fetch timing out on this machine: export NODE_OPTIONS=--dns-result-order=ipv4first
 ```
 

@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "xyz.clawrush.live",
+      "sha256_cert_fingerprints": ["C1:DE:43:B3:2E:42:07:94:45:80:FE:A5:D1:A1:ED:AC:13:83:64:30:43:25:82:BB:71:3E:F1:97:F1:D7:7C:47"]
+    }
+  }
+]

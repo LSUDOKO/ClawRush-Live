@@ -7,8 +7,8 @@ const display = Luckiest_Guy({ weight: "400", subsets: ["latin"], variable: "--f
 const body = Nunito({ weight: ["600", "800", "900"], subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "ClawRush — one claw, every player, real prizes",
-  description: "A live multiplayer skill × VRF claw machine on Solana devnet, powered by MagicBlock Ephemeral Rollups.",
+  title: "ClawRush Live: the claw machine humans and AI agents play together",
+  description: "A live multiplayer claw machine on Solana. Humans and AI agents share one cabinet, an ElevenLabs announcer calls every grab, and prizes carry live Firecrawl-scraped USD values.",
   manifest: "/manifest.webmanifest",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#12041f" };

@@ -14,6 +14,11 @@ import {
 } from "@/lib/chain";
 import { sfx, isMuted, setMuted, buzz } from "@/lib/sound";
 import { loadBurner, createBurner, loadSession, newSession } from "@/lib/burner";
+import { announce, playSfx, preloadSfx, type VoiceCommand } from "@/lib/voice";
+import VoiceButton from "./VoiceButton";
+import LivePanel, { pingRoundsSync } from "./LivePanel";
+import PrizeTicker from "./PrizeTicker";
+import PollarPanel from "./PollarLogin";
 
 const SESSION_SECS = 4 * 3600;
 type Busy = null | string;
@@ -95,7 +100,7 @@ export default function Game() {
     let alive = true;
     const apply = (data: Buffer) => { try { setCab(decodeCabinet(data)); setCabErr(null); } catch (e) { setCabErr(String(e)); } };
     const poll = async () => {
-      try { const a = await erPublic.getAccountInfo(cabinetPda); if (alive && a) apply(a.data); } catch (e) { if (alive) setCabErr(`Can't reach the MagicBlock ER: ${String(e).slice(0, 80)}`); }
+      try { const a = await erPublic.getAccountInfo(cabinetPda); if (alive && a) apply(a.data); } catch (e) { if (alive) setCabErr(`Can't reach the live cabinet: ${String(e).slice(0, 80)}`); }
     };
     void poll();
     const id = erPublic.onAccountChange(cabinetPda, (a) => apply(a.data), { commitment: "confirmed" });
@@ -115,6 +120,7 @@ export default function Game() {
     if (delegated) { const e = await erPublic.getAccountInfo(p); setErProfile(e ? decodeProfile(e.data) : null); } else setErProfile(null);
   }, [signer]);
   useEffect(() => { void refresh(); const t = setInterval(() => void refresh(), 3000); return () => clearInterval(t); }, [refresh]);
+  useEffect(() => { void preloadSfx().catch(() => {}); }, []);
 
   const myTurn = !!(cab && me && cab.turnOwner === me);
   const turnLeft = cab && cab.turnOwner !== NO_TURN ? Math.max(0, cab.turnExpiresAt - now) : 0;
@@ -144,14 +150,20 @@ export default function Game() {
     setClaw({ x: L.clawX, z: L.clawZ });
     setAnim({ phase: "lift", t0: performance.now(), outcome: L.outcome, capsuleIdx: idx >= 0 ? idx : undefined });
     setTimeout(() => setAnim({ phase: "idle", t0: performance.now() }), 1300);
-    if (L.outcome === 1) { if (mine) sfx.win(); else sfx.clink(); }
-    else if (L.outcome === 2) sfx.slip(); else sfx.miss();
+    if (L.outcome === 1) playSfx(L.kind === 2 ? "jackpot" : mine ? "win" : "grab");
+    else playSfx(L.outcome === 2 ? "slip" : "miss");
+    pingRoundsSync();
     const who = mine ? "You" : short(L.player);
     const text = L.outcome === 1
       ? `${who} won ${fmtAmount(L.mintIdx, L.amount)}${L.kind === 2 ? ` · mystery revealed (${["", "dust", "mid", "jackpot"][L.tier]})` : ""}`
       : L.outcome === 2 ? `${who}: SLIP — capsule slid toward the chute` : `${who}: MISS`;
     setToast({ text, tone: L.outcome === 1 ? "win" : L.outcome === 2 ? "slip" : "miss", mine, mystery: L.kind === 2 });
     setTimeout(() => setToast(null), 4500);
+    // ElevenLabs arcade announcer calls every round for the whole room.
+    const callout = L.outcome === 1
+      ? `${mine ? "You" : "Player"} grabbed ${fmtAmount(L.mintIdx, L.amount)}${L.kind === 2 ? ". Mystery capsule cracked open" : ""}! What a grab!`
+      : L.outcome === 2 ? `Ooh! It slipped! That capsule is sliding toward the chute.` : `Missed! Nothing but air.`;
+    void announce(callout, L.outcome === 1 ? "hype" : "calm");
     if (mine) setMyRound(null);
   }, [cab, me]);
 
@@ -258,6 +270,23 @@ export default function Game() {
     setAnim((a) => (a.phase === "drop" ? { phase: "hold", t0: performance.now() } : a));
     sfx.drumroll();
   });
+
+  // ElevenLabs Scribe voice controls: "left left, forward a little, drop" → real move_claw / drop txs.
+  const voiceCommands = async (cmds: VoiceCommand[]) => {
+    if (!canControl || !session || !me) return;
+    const ss = keypairSigner(session.kp);
+    const owner = new PublicKey(me);
+    const er = await erFor(ss);
+    for (const c of cmds) {
+      if (c.type === "drop") { drop(); return; }
+      const dx = Math.max(-80, Math.min(80, Math.round(c.dx))), dz = Math.max(-80, Math.min(80, Math.round(c.dz)));
+      setClaw((p) => ({ x: Math.max(0, Math.min(1000, p.x + dx)), z: Math.max(0, Math.min(1000, p.z + dz)) }));
+      inflight.current++;
+      try { const r = await send(er, [await ix.moveClaw(ss.publicKey, owner, dx, dz, seq.current++)], ss); setLat((l) => [...l.slice(-19), r.ms]); addProof({ label: `voice move (${dx}, ${dz}) (ER)`, sig: r.sig, er: true }); }
+      catch (e) { setErr(`Voice move failed: ${String(e).slice(0, 120)}`); return; }
+      finally { inflight.current--; }
+    }
+  };
 
   const cashOut = () => run("Cashing out…", async () => {
     if (!signer) return;
@@ -401,7 +430,7 @@ export default function Game() {
           </ul>
         </div>
       )}
-      <p className="mt-auto pt-5 text-center text-[11px] font-semibold text-white/60">Live on MagicBlock Ephemeral Rollups · VRF · Private ER · Solana devnet (test tokens, no real value)</p>
+      <p className="mt-auto pt-5 text-center text-[11px] font-semibold text-white/60">Live on Solana devnet · AI agents via Byte Arena · voice by ElevenLabs · realtime by Supabase (devnet test tokens; USD values are live reference prices)</p>
     </main>
   );
 
@@ -435,6 +464,7 @@ export default function Game() {
         </div>
       </header>
       {ticker}
+      <PrizeTicker />
 
       {/* Cabinet */}
       <div className="cabinet relative mt-1">
@@ -444,7 +474,7 @@ export default function Game() {
             <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm font-bold text-white/80">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/art/mascot_base.webp" alt="" className="wobble w-28" />
-              {cabErr ?? "Connecting to the live cabinet on MagicBlock ER…"}
+              {cabErr ?? "Connecting to the live cabinet…"}
             </div>
           )}
           {toast && !(toast.mine && toast.tone !== "info") && (
@@ -454,7 +484,7 @@ export default function Game() {
           )}
           {cab?.pendingVrf && (
             <div className="absolute inset-x-0 bottom-9 flex justify-center">
-              <span className="pill animate-pulse text-sm text-[var(--lime)]">🎲 Rolling MagicBlock VRF…</span>
+              <span className="pill animate-pulse text-sm text-[var(--lime)]">🎲 Rolling the on-chain dice…</span>
             </div>
           )}
           <div className="absolute right-2 top-3 flex flex-col items-end gap-1">
@@ -491,7 +521,10 @@ export default function Game() {
           <Joystick vec={vec} disabled={!canControl} />
           <div className="flex flex-1 flex-col items-center gap-3">
             {myTurn ? (
-              <button onClick={drop} disabled={!canControl || !!busy} className="btn3d btn-drop h-28 w-28 text-3xl">DROP</button>
+              <>
+                <button onClick={drop} disabled={!canControl || !!busy} className="btn3d btn-drop h-28 w-28 text-3xl">DROP</button>
+                <VoiceButton onCommands={(c) => void voiceCommands(c)} disabled={!canControl || !!busy} />
+              </>
             ) : queuePos >= 0 ? (
               <div className="flex flex-col items-center text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -521,6 +554,9 @@ export default function Game() {
       )}
       {busy && <p className="pill mx-auto text-sm text-[var(--cyan)]" role="status">{busy}</p>}
       {err && <p className="rounded-2xl border-2 border-[var(--ink)] bg-[#7a0d2c] p-2 text-xs font-bold text-red-50" role="alert">{err}</p>}
+
+      <PollarPanel playWallet={signer?.publicKey ?? null} onToppedUp={() => void refresh()} />
+      <LivePanel wallet={me} />
 
       <ProofDrawer cab={cab} proof={proof} avgLat={avgLat} lastLat={lat[lat.length - 1] ?? null} me={me} session={session?.kp.publicKey.toBase58() ?? null} grip={gripCfg} />
 
@@ -654,9 +690,9 @@ function Onramp(p: any) {
 
 function Onboarding({ done }: { done: () => void }) {
   const steps = [
-    ["/art/mascot_base.webp", "One claw, every player", "This cabinet is shared live on a MagicBlock Ephemeral Rollup. Capsules stay where they land for the next player."],
+    ["/art/mascot_base.webp", "One claw, every player", "One cabinet shared live by humans and AI agents. Capsules stay where they land for the next player."],
     ["/art/claw_open.webp", "Aim in 3D", "FRONT view shows left and right. SIDE view shows depth. Switch views to line the claw up, then hit DROP."],
-    ["/art/cap_mystery.webp", "Skill × VRF", "Your aim sets the grip chance (85% dead centre, 25% at the edge). MagicBlock VRF rolls it. Slimy mystery capsules stay sealed until they fall. Prizes pay out to your wallet."],
+    ["/art/cap_mystery.webp", "Skill × VRF", "Your aim sets the grip chance (85% dead centre, 25% at the edge). A verifiable on-chain random roll decides it. Hold the mic to steer by voice. Slimy mystery capsules stay sealed until they fall. Prizes pay out to your wallet."],
   ];
   const [i, setI] = useState(0);
   return (

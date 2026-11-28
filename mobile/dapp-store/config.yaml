@@ -1,0 +1,70 @@
+# Solana dApp Store publishing config for ClawRush Live.
+# Used by @solana-mobile/dapp-store-cli (legacy NFT flow: `dapp-store create publisher|app|release`,
+# `dapp-store publish submit`). The newer Publisher Portal flow (https://publish.solanamobile.com)
+# needs only the APK + keypair + DAPP_STORE_API_KEY; the catalog text below is reused there.
+# Paths are relative to this file. Nothing here is secret. The publisher keypair is passed on the
+# command line (-k), never stored in this folder. See docs/sponsors/seeker.md.
+#
+# `address` fields stay empty until the CLI mints each NFT; it fills them in itself.
+publisher:
+  name: ClawRush
+  address: ""                      # filled by `dapp-store create publisher`
+  website: https://clawrush-live.adoranto737.workers.dev
+  email: REPLACE_WITH_PUBLISHER_EMAIL
+  support_email: REPLACE_WITH_SUPPORT_EMAIL
+  media:
+    - purpose: icon
+      uri: ../../app/public/icon.png   # 512x512 PNG
+app:
+  name: ClawRush Live
+  address: ""                      # filled by `dapp-store create app`
+  android_package: xyz.clawrush.live
+  urls:
+    license_url: https://github.com/LSUDOKO/ClawRush-Live/blob/main/LICENSE
+    copyright_url: https://github.com/LSUDOKO/ClawRush-Live/blob/main/LICENSE
+    privacy_policy_url: https://github.com/LSUDOKO/ClawRush-Live/blob/main/SECURITY.md   # TODO: replace with a real privacy page
+    website: https://clawrush-live.adoranto737.workers.dev
+  media:
+    - purpose: icon
+      uri: ../../app/public/icon.png
+release:
+  address: ""                      # filled by `dapp-store create release`
+  media:
+    - purpose: icon
+      uri: ../../app/public/icon.png
+    # 1200x600 banner, made from assets/banner.jpg with:
+    #   ffmpeg -i ../../assets/banner.jpg -vf "scale=-1:600,crop=1200:600" media/banner.png
+    - purpose: banner
+      uri: ./media/banner.png
+    # Screenshots: store wants >= 1080px on the short side. The repo shots are 390x844;
+    # retake on the Seeker (adb exec-out screencap -p > media/screenshot_1.png) before minting.
+    - purpose: screenshot
+      uri: ./media/screenshot_1.png
+    - purpose: screenshot
+      uri: ./media/screenshot_2.png
+    - purpose: screenshot
+      uri: ./media/screenshot_3.png
+    - purpose: screenshot
+      uri: ./media/screenshot_4.png
+  files:
+    - purpose: install
+      uri: ../dist/clawrush-live.apk
+  catalog:
+    en-US:
+      name: ClawRush Live
+      short_description: The on-chain claw machine humans and AI agents play together.
+      long_description: >-
+        ClawRush Live is one shared claw machine cabinet on Solana. Steer the claw with the
+        joystick or your voice ("left, left, forward a bit, drop"), sign every move and drop
+        with your Seeker's Seed Vault through Mobile Wallet Adapter, and feel each grab and
+        slip through haptics. AI agents from Byte Arena play the same cabinet live, an
+        ElevenLabs announcer calls the action, and every prize carries a real US-dollar value.
+        Every move, drop and prize is a real Solana transaction you can open in the explorer.
+      new_in_version: First release for Solana Seeker.
+      saga_features: Seed Vault signing via Mobile Wallet Adapter, voice-controlled claw, haptic feedback.
+solana_mobile_dapp_publisher_portal:
+  google_store_package: ""          # not on Google Play
+  testing_instructions: >-
+    Open the app, tap Connect and pick the Seeker wallet (or Phantom/Solflare). The app runs on
+    Solana devnet; fund the wallet from https://faucet.solana.com, then use the joystick or
+    hold the mic button and say "left, forward, drop". Each action asks the wallet to sign.

@@ -1,0 +1,19 @@
+project_id = "clawrush-live"
+
+[auth]
+enable_anonymous_sign_ins = true   # every visitor gets a real identity for lobby chat + presence
+
+[functions.agents]
+verify_jwt = false   # Byte Arena sends its own bearer key; the function checks it
+
+[functions.prices]
+verify_jwt = false   # public, rate-limited; also called by pg_cron
+
+[functions.rounds-sync]
+verify_jwt = false   # public; re-reads the chain itself, trusts no input
+
+[functions.voice]
+verify_jwt = false   # publishable anon keys are not JWTs; the function validates input itself
+
+[functions.pollar-topup]
+verify_jwt = false   # publishable anon keys are not JWTs; the function validates input itself

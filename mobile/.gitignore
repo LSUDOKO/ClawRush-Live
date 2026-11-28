@@ -1,0 +1,5 @@
+# built APKs and device screenshots (rebuild with the steps in docs/sponsors/seeker.md)
+dist/
+# dApp Store CLI writes these after mint/publish; they hold on-chain addresses, keep them local
+dapp-store/.asset-manifest.json
+dapp-store/*.keypair.json

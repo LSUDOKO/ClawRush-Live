@@ -1,0 +1,13 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.idsig
+.idea/
+*.iml
+# signing material lives in ../../keys (git-ignored); never copy it here
+*.jks
+*.keystore
