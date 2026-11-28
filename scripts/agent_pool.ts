@@ -54,7 +54,7 @@ if (process.env.UPLOAD) {
   const rows = ready.map((k) => ({ pubkey: k.publicKey.toBase58(), secret: bs58.encode(k.secretKey) }));
   const r = await fetch(`${url}/rest/v1/agent_wallets?on_conflict=pubkey`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
+    headers: { apikey: key, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates" },
     body: JSON.stringify(rows),
   });
   console.log(`\nuploaded ${rows.length} wallets to Supabase: HTTP ${r.status}`);
