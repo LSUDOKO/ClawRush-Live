@@ -28,7 +28,7 @@ export const configPda = pda([s("config"), Uint8Array.of(CABINET_ID)]);
 export const cabinetPda = pda([s("cabinet"), Uint8Array.of(CABINET_ID)]);
 export const playerPda = (w: PublicKey) => pda([s("player"), Uint8Array.of(CABINET_ID), w.toBytes()]);
 
-const dummy = { publicKey: PublicKey.default, signTransaction: async <T,>(t: T) => t, signAllTransactions: async <T,>(t: T[]) => t };
+const dummy = { publicKey: PublicKey.default, signTransaction: <T,>(t: T) => Promise.resolve(t), signAllTransactions: <T,>(t: T[]) => Promise.resolve(t) };
 // deno-lint-ignore no-explicit-any
 export const program = new anchor.Program(idl as any, new anchor.AnchorProvider(base, dummy as any, { commitment: "confirmed" }));
 // deno-lint-ignore no-explicit-any

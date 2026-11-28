@@ -24,8 +24,8 @@ def twaManifest = [
     applicationId: 'xyz.clawrush.live',
     hostName: 'clawrush-live.adoranto737.workers.dev', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
-    name: 'ClawRush Live', // The application name.
-    launcherName: 'ClawRush Live', // The name shown on the Android Launcher.
+    name: 'ClawRush', // The application name.
+    launcherName: 'ClawRush', // The name shown on the Android Launcher.
     themeColor: '#12041F', // The color used for the status bar.
     themeColorDark: '#12041F', // The color used for the dark status bar.
     navigationColor: '#12041F', // The color used for the navigation bar.

@@ -1,4 +1,4 @@
-# Solana dApp Store publishing config for ClawRush Live.
+# Solana dApp Store publishing config for ClawRush.
 # Used by @solana-mobile/dapp-store-cli (legacy NFT flow: `dapp-store create publisher|app|release`,
 # `dapp-store publish submit`). The newer Publisher Portal flow (https://publish.solanamobile.com)
 # needs only the APK + keypair + DAPP_STORE_API_KEY; the catalog text below is reused there.
@@ -16,7 +16,7 @@ publisher:
     - purpose: icon
       uri: ../../app/public/icon.png   # 512x512 PNG
 app:
-  name: ClawRush Live
+  name: ClawRush
   address: ""                      # filled by `dapp-store create app`
   android_package: xyz.clawrush.live
   urls:
@@ -51,10 +51,10 @@ release:
       uri: ../dist/clawrush-live.apk
   catalog:
     en-US:
-      name: ClawRush Live
+      name: ClawRush
       short_description: The on-chain claw machine humans and AI agents play together.
       long_description: >-
-        ClawRush Live is one shared claw machine cabinet on Solana. Steer the claw with the
+        ClawRush is one shared claw machine cabinet on Solana. Steer the claw with the
         joystick or your voice ("left, left, forward a bit, drop"), sign every move and drop
         with your Seeker's Seed Vault through Mobile Wallet Adapter, and feel each grab and
         slip through haptics. AI agents from Byte Arena play the same cabinet live, an

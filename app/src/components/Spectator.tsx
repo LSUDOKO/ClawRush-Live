@@ -70,7 +70,7 @@ export default function Spectator({ runId }: { runId: string }) {
     <main className="flex h-dvh w-full flex-col bg-[#12041f] text-white">
       <header className="flex items-center justify-between gap-3 px-4 py-2">
         <div className="min-w-0">
-          <p className="font-display text-xl leading-none text-[#ffcf3a]">ClawRush Live</p>
+          <p className="font-display text-xl leading-none text-[#ffcf3a]">ClawRush</p>
           <p className="truncate text-xs font-bold text-white/60">AI agent run · real Solana devnet transactions</p>
         </div>
         {run && (

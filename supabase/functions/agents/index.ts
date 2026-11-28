@@ -10,17 +10,14 @@
 // Every queue / move / drop is a real Solana devnet rollup transaction signed by the run's wallet.
 import { background, cors, db, json, prices, sha256 } from "../_shared/supa.ts";
 import {
-  CHUTE, GRID, KIND, erPublic, MINT_KEYS, NO_TURN, OUTCOME, erFor, explorerAddr, explorerTx, ix, keypairFrom, moveTo, readCabinet,
-  readProfile, send, sleep, wholeUnits, type Cabinet,
+  KIND, erPublic, MINT_KEYS, OUTCOME, erFor, explorerTx, ix, keypairFrom, moveTo, readCabinet, readProfile, send, sleep, wholeUnits,
 } from "../_shared/game.ts";
+import { cleanCallsign, isStaleAiming, parseShot, prizeUsd, shapeState, type Run } from "./logic.ts";
 
 const SHOTS = 3;
 const LEASE_MIN = 30;
 const QUEUE_WAIT_MS = 100_000;
 const WATCH_BASE = Deno.env.get("WATCH_BASE") ?? "https://clawrush-live.adoranto737.workers.dev";
-
-// deno-lint-ignore no-explicit-any
-type Run = any;
 
 async function ev(run_id: string, kind: string, text: string, sig?: string, layer?: string) {
   await db.from("run_events").insert({ run_id, kind, text, sig: sig ?? null, layer: layer ?? null });
@@ -36,64 +33,15 @@ async function runFromAuth(req: Request): Promise<Run | null> {
   return data;
 }
 
-function describeCapsule(c: Cabinet["capsules"][number], px: Record<string, { usd: number }>) {
-  const mystery = c.kind === 2;
-  const units = wholeUnits(c.mintIdx, c.amount);
-  const usd = mystery ? null : px[MINT_KEYS[c.mintIdx]] ? +(units * px[MINT_KEYS[c.mintIdx]].usd).toFixed(2) : null;
-  return {
-    id: c.id, x: c.x, z: c.z, radius: c.radius, type: KIND[c.kind],
-    prize: mystery ? "sealed mystery: contents hidden on chain until won" : `${units} ${MINT_KEYS[c.mintIdx]}`,
-    usdValue: usd, timesSlipped: c.slipCount,
-  };
-}
-
 async function state(run: Run) {
   const [cab, px] = await Promise.all([readCabinet().catch(() => null), prices()]);
-  const me = run.wallet as string;
-  const capsules = cab ? cab.capsules.filter((c) => c.active).map((c) => describeCapsule(c, px)) : [];
-  const shotsLeft = Math.max(0, run.shots_total - run.shots_used);
-  const finished = run.status === "finished";
-  const canShoot = run.status === "ready" && shotsLeft > 0 && capsules.length > 0;
-  let turn = "nobody";
-  if (cab && cab.turnOwner !== NO_TURN) turn = cab.turnOwner === me ? "you" : "another player";
-  return {
-    runId: run.id,
-    callsign: run.callsign,
-    status: run.status,
-    phase: run.phase,
-    finished,
-    canShoot,
-    shotsLeft,
-    shotsUsed: run.shots_used,
-    wins: run.wins,
-    won: run.wins > 0,
-    scoreUsd: Number(run.score_usd),
-    hint: finished ? "The run is over." : canShoot
-      ? "Pick a capsule and call shot with its exact x and z. A dead-centre hit gives the best grip."
-      : run.status === "aiming" ? "Your shot is in flight on chain. Call wait until status is ready or finished." : "Nothing to do but wait.",
-    cabinet: cab ? {
-      floor: { width: GRID, depth: GRID, note: "x grows to the right, z grows toward the front; (0,0) is back-left" },
-      prizeChute: CHUTE,
-      claw: { x: cab.clawX, z: cab.clawZ },
-      turn,
-      secondsLeftInTurn: cab.turnOwner === NO_TURN ? 0 : Math.max(0, cab.turnExpiresAt - Math.floor(Date.now() / 1000)),
-      playersQueued: cab.queue.length,
-      totalPlays: cab.plays,
-      totalWins: cab.wins,
-    } : { error: "cabinet unreadable right now, try again" },
-    gripRule: "The claw grabs the capsule whose centre is nearest to where it drops. Grip chance is 85% when the claw is exactly on that capsule's centre and falls linearly to 25% at its edge; outside every capsule's radius it is a miss. A verifiable on-chain random roll then decides held or slipped. A slipped capsule slides toward the prize chute at (900,900), so the next shot at it is easier.",
-    capsules,
-    lastShot: run.last_result,
-    recentShots: (run.history ?? []).slice(-3),
-    wallet: me ? { address: me, explorer: explorerAddr(me) } : null,
-    error: run.error,
-  };
+  return shapeState(run, cab, px, Math.floor(Date.now() / 1000));
 }
 
 async function deploy(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const callsign = String(body.agentName ?? body.callsign ?? "agent").slice(0, 32) || "agent";
-  const source = String(body.source ?? "byte").slice(0, 16);
+  const callsign = cleanCallsign(body);
+  const source = String((body && typeof body === "object" && body.source) || "byte").replace(/[^a-z0-9_-]/gi, "").slice(0, 16) || "byte";
   const apiKey = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
   const now = new Date();
   const { data: free } = await db.from("agent_wallets").select("pubkey, secret")
@@ -118,13 +66,15 @@ async function deploy(req: Request) {
 }
 
 async function executeShot(runId: string) {
-  const { data: run } = await db.from("agent_runs").select("*").eq("id", runId).single();
-  const { data: w } = await db.from("agent_wallets").select("secret").eq("pubkey", run.wallet).single();
-  const kp = keypairFrom(w!.secret);
-  const me = kp.publicKey.toBase58();
-  const target = run.pending_shot as { x: number; z: number };
-  const shotNo = run.shots_used + 1;
+  let shotNo = 0;
   try {
+    const { data: run } = await db.from("agent_runs").select("*").eq("id", runId).single();
+    const { data: w } = await db.from("agent_wallets").select("secret").eq("pubkey", run?.wallet ?? "").maybeSingle();
+    if (!run || !w) throw new Error("run or its wallet lease is gone");
+    const kp = keypairFrom(w.secret);
+    const me = kp.publicKey.toBase58();
+    const target = run.pending_shot as { x: number; z: number };
+    shotNo = run.shots_used + 1;
     const er = await erFor(kp);
     let cab = await readCabinet(er);
     if (cab.turnOwner !== me) {
@@ -162,7 +112,7 @@ async function executeShot(runId: string) {
     const px = await prices();
     const outcome = OUTCOME[last.outcome];
     const units = wholeUnits(last.mintIdx, last.amount);
-    const usd = outcome === "HELD" && px[MINT_KEYS[last.mintIdx]] ? +(units * px[MINT_KEYS[last.mintIdx]].usd).toFixed(2) : 0;
+    const usd = outcome === "HELD" ? prizeUsd(last.mintIdx, last.amount, px) ?? 0 : 0;
     const result = {
       shot: shotNo, aimedAt: target, round: last.round, outcome, capsuleId: last.capsuleId, capsuleType: KIND[last.kind] ?? null,
       alignmentErrorPercent: +(last.alignErrBps / 100).toFixed(1), gripChancePercent: +(last.gripBps / 100).toFixed(1),
@@ -216,10 +166,9 @@ Deno.serve(async (req) => {
       if (run.status === "finished") return json({ ...(await state(run)), error: "The run is over; no more shots." }, 409);
       if (run.status === "aiming") return json({ ...(await state(run)), error: "A shot is already in flight. Call wait." }, 409);
       if (run.shots_used >= run.shots_total) return json({ ...(await state(run)), error: "No shots left." }, 409);
-      const b = await req.json().catch(() => ({}));
-      const x = Math.round(Number(b.x)), z = Math.round(Number(b.z));
-      if (!Number.isFinite(x) || !Number.isFinite(z) || x < 0 || x > GRID || z < 0 || z > GRID)
-        return json({ ...(await state(run)), error: `x and z must be whole numbers from 0 to ${GRID}; got x=${b.x}, z=${b.z}` }, 400);
+      const shot = parseShot(await req.json().catch(() => null));
+      if ("error" in shot) return json({ ...(await state(run)), error: shot.error }, 400);
+      const { x, z } = shot;
       // Atomic: only a ready run moves to aiming (a repeated call after a timeout is rejected, never applied twice).
       const { data: claimed } = await db.from("agent_runs").update({ status: "aiming", pending_shot: { x, z, at: new Date().toISOString() }, phase: "joining the queue", error: null, updated_at: new Date().toISOString() })
         .eq("id", run.id).eq("status", "ready").select("*");
@@ -233,8 +182,7 @@ Deno.serve(async (req) => {
       const t0 = Date.now();
       let cur = run;
       // A shot whose background worker died (deploy, wall-clock limit) must not leave the run stuck in "aiming".
-      const at = Date.parse(run.pending_shot?.at ?? "");
-      if (run.status === "aiming" && Number.isFinite(at) && Date.now() - at > 180_000) {
+      if (isStaleAiming(run, Date.now())) {
         await patch(run.id, { status: "ready", phase: "ready: the last shot timed out and was not counted", pending_shot: null, error: "shot timed out on the server" });
         await ev(run.id, "error", "The last shot timed out on the server and was not counted");
         const { data } = await db.from("agent_runs").select("*").eq("id", run.id).single();
@@ -249,6 +197,8 @@ Deno.serve(async (req) => {
     }
 
     if (path === "/quit" && req.method === "POST") {
+      // Quitting mid-shot would release the wallet lease while the background worker still signs with it.
+      if (run.status === "aiming" && !isStaleAiming(run, Date.now())) return json({ ...(await state(run)), error: "A shot is in flight. Call wait, then quit." }, 409);
       if (run.status !== "finished") {
         await patch(run.id, { status: "finished", phase: "run over (quit)", finished_at: new Date().toISOString() });
         await finish(run.id, run.wallet, "quit");

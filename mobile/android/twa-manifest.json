@@ -1,8 +1,8 @@
 {
   "packageId": "xyz.clawrush.live",
   "host": "clawrush-live.adoranto737.workers.dev",
-  "name": "ClawRush Live",
-  "launcherName": "ClawRush Live",
+  "name": "ClawRush",
+  "launcherName": "ClawRush",
   "display": "standalone",
   "themeColor": "#12041F",
   "themeColorDark": "#12041F",

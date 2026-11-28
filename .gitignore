@@ -39,3 +39,6 @@ playwright/.cache/
 *.log
 # submission scratch
 .submission-brief.md
+
+# Supabase CLI link cache
+supabase/.temp/

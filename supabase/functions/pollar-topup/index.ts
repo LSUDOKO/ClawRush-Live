@@ -55,13 +55,23 @@ const reject = async (payment_sig: string, play_wallet: string, pollar_wallet: s
 };
 
 Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error("pollar-topup", e);
+    return json({ error: `top-up service error: ${(e as Error).message ?? e}` }, 500);
+  }
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST {paymentSig, playWallet}" }, 405);
   const kp = treasuryKp();
   if (!kp) return json({ error: "TREASURY_SECRET is not configured" }, 500);
   const treasury = kp.publicKey.toBase58();
 
-  const body = await req.json().catch(() => ({}));
+  const raw = await req.json().catch(() => null);
+  const body = raw && typeof raw === "object" ? raw : {};
   const paymentSig = String(body.paymentSig ?? "");
   let play: PublicKey;
   try { play = new PublicKey(String(body.playWallet ?? "")); } catch { return json({ error: "playWallet is not a Solana address" }, 400); }
@@ -113,4 +123,4 @@ Deno.serve(async (req) => {
     await db.from("pollar_topups").update({ status: "error", reason: msg }).eq("payment_sig", paymentSig);
     return json({ error: msg }, 500);
   }
-});
+}

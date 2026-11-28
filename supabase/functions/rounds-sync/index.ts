@@ -2,7 +2,8 @@
 // It never trusts the caller: any client may ping it, and it re-reads the cabinet from the rollup itself.
 // Called by every open game tab when it sees a new round, and by pg_cron every minute.
 import { cors, db, json, prices } from "../_shared/supa.ts";
-import { KIND, MINT_KEYS, OUTCOME, readCabinet, wholeUnits } from "../_shared/game.ts";
+import { readCabinet } from "../_shared/game.ts";
+import { roundRow } from "./row.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -20,15 +21,7 @@ Deno.serve(async (req) => {
       const { data: r } = await db.from("agent_runs").select("callsign").eq("id", w.leased_run).maybeSingle();
       callsign = r?.callsign ?? null;
     }
-    const outcome = OUTCOME[l.outcome];
-    const units = wholeUnits(l.mintIdx, l.amount);
-    const px = await prices();
-    const usd = outcome === "HELD" && px[MINT_KEYS[l.mintIdx]] ? +(units * px[MINT_KEYS[l.mintIdx]].usd).toFixed(2) : null;
-    const row = {
-      round: l.round, player: l.player, is_agent: !!w, callsign, outcome, capsule_kind: KIND[l.kind] ?? null,
-      mint: outcome === "HELD" ? MINT_KEYS[l.mintIdx] : null, amount: outcome === "HELD" ? units : null, usd_value: usd,
-      grip_bps: l.gripBps, roll_bps: l.rollBps, align_err_bps: l.alignErrBps, ts: new Date(l.ts * 1000).toISOString(),
-    };
+    const row = roundRow(l, await prices(), !!w, callsign);
     const { error } = await db.from("rounds").upsert(row, { onConflict: "round", ignoreDuplicates: true });
     if (error) return json({ error: error.message }, 500);
     return json({ indexed: l.round, fresh: true, row });

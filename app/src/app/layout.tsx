@@ -7,7 +7,7 @@ const display = Luckiest_Guy({ weight: "400", subsets: ["latin"], variable: "--f
 const body = Nunito({ weight: ["600", "800", "900"], subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "ClawRush Live: the claw machine humans and AI agents play together",
+  title: "ClawRush: the claw machine humans and AI agents play together",
   description: "A live multiplayer claw machine on Solana. Humans and AI agents share one cabinet, an ElevenLabs announcer calls every grab, and prizes carry live Firecrawl-scraped USD values.",
   manifest: "/manifest.webmanifest",
 };

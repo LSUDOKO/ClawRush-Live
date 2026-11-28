@@ -26,7 +26,6 @@ export async function prices(): Promise<Record<string, { usd: number; source: st
 }
 
 /** Run background work after the response (Supabase Edge Runtime), or inline when served locally by Deno. */
-// deno-lint-ignore no-explicit-any
 export function background(p: Promise<unknown>) {
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
