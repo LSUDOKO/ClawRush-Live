@@ -78,7 +78,7 @@ create table if not exists public.rounds (
 alter table public.rounds enable row level security;
 create policy "rounds readable" on public.rounds for select using (true);
 
-create or replace view public.leaderboard as
+create or replace view public.leaderboard with (security_invoker = true) as
   select player, max(callsign) as callsign, bool_or(is_agent) as is_agent,
          count(*) as plays, count(*) filter (where outcome = 'HELD') as wins,
          coalesce(sum(usd_value) filter (where outcome = 'HELD'), 0) as usd_won,

@@ -1,32 +1,25 @@
--- Refresh Firecrawl prize prices every 15 minutes (pg_cron + pg_net), and stream price changes to browsers.
+-- Scheduled jobs (pg_cron + pg_net). Both functions are public (verify_jwt = false) and re-read
+-- their sources themselves, so the cron needs no secret: only the project URL.
 -- Pattern: https://supabase.com/docs/guides/functions/schedule-functions
---
--- Before this job can authenticate, store two secrets in Supabase Vault once (SQL editor, not in git):
---   select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
---   select vault.create_secret('<service-role-key>', 'service_role_key');
--- To rotate: select vault.update_secret((select id from vault.secrets where name = 'service_role_key'), '<new key>');
+--   prices-refresh: Firecrawl prize prices every 30 min (25 Firecrawl credits a pass; fits the free tier).
+--   rounds-sync:    index the latest on-chain round every minute, even when no browser tab is open.
 
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
--- Idempotent: drop an older copy of the job before scheduling.
-select cron.unschedule(jobid) from cron.job where jobname = 'prices-refresh';
+select cron.unschedule(jobid) from cron.job where jobname in ('prices-refresh', 'rounds-sync');
 
-select cron.schedule(
-  'prices-refresh',
-  '*/15 * * * *',
-  $$
+select cron.schedule('prices-refresh', '*/30 * * * *', $$
   select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/prices/refresh',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 60000
-  ) as request_id;
-  $$
-);
+    url := 'https://oionwghogsuqulkryewf.supabase.co/functions/v1/prices/refresh',
+    headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 60000);
+$$);
+
+select cron.schedule('rounds-sync', '* * * * *', $$
+  select net.http_post(
+    url := 'https://oionwghogsuqulkryewf.supabase.co/functions/v1/rounds-sync',
+    headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 30000);
+$$);
 
 -- The PrizeTicker subscribes to row changes.
 alter publication supabase_realtime add table public.prize_prices;

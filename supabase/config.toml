@@ -1,4 +1,4 @@
-project_id = "clawrush-live"
+project_id = "oionwghogsuqulkryewf"
 
 [auth]
 enable_anonymous_sign_ins = true   # every visitor gets a real identity for lobby chat + presence
