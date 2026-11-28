@@ -21,8 +21,8 @@ One shared cabinet lives on Solana devnet. Phone players steer the claw with a j
 | ElevenLabs | Announcer TTS (`eleven_flash_v2_5`) cached to Storage; 7 SFX generated (`eleven_text_to_sound_v2`); Scribe turned the spoken "left left, forward a little, drop" into 4 claw commands |
 | Firecrawl | `prices/refresh` scraped CoinGecko + Magic Eden: USDC $1.00, PENGU $0.0043, Claynosaurz floor ≈ $413, Mad Lads floor ≈ $679 |
 | Supabase | 5 edge functions, RLS on every table, Realtime + Presence, anonymous auth, Storage, 2 cron jobs; security advisors clean |
-| Pollar | Payment verifier unit-tested against a real devnet USDC transfer; live login needs the Pollar app key |
-| Seeker | Signed TWA APK; Digital Asset Links served at `/.well-known/assetlinks.json` |
+| Pollar | App created and configured through the Pollar MCP gateway (Solana devnet, wallet at login, sponsored USDC, origins); SDK config served to the live origin, other origins refused; top-up verifier checks senders against the app's Pollar wallets |
+| Seeker | Signed TWA APK installed on an Android 15 emulator: opens full screen (Digital Asset Links verified, no browser bar) and loads the live cabinet |
 
 ## What's in it
 

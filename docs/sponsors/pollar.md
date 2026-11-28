@@ -82,6 +82,26 @@ dUSDC for play still comes from the in-game faucet. The pass buys the gas that t
 - It was funded with 0.3 devnet SOL, which covers about 14 passes. Top it up with
   `solana transfer -ud 5oRiqz8uJvBYaq3xJnXtLPKr6NT9stHuof9Y35oPRD1 1 --allow-unfunded-recipient`.
 
+## Live setup (done through the Pollar MCP gateway)
+
+The ClawRush Live app was configured programmatically through Pollar's MCP gateway (`https://mcp.api.pollar.xyz/mcp`,
+Personal Access Token), not by hand:
+
+| Step | Gateway tool | Result |
+|---|---|---|
+| Create app | `create_application` | "ClawRush Live", Test mode (`network: testnet`) |
+| Chains | `update_chains` | `["SOLANA"]` (devnet) |
+| Wallets | `update_wallet_provisioning` | `AT_LOGIN`: every Google sign-in gets a Solana wallet |
+| App wallet | `create_app_wallet` | Solana GLOBAL wallet `J28nZNRGf56h6Br9CgqVRrYgptSds2E3amKEKrHLJ6Sx` |
+| USDC | `enable_asset` | devnet USDC `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, `sponsor_transfer: true` |
+| Origins + redirects | `update_application_domains`, `update_application_redirect_uris` | the workers.dev site and `http://localhost:3000` |
+| Keys | `create_api_key` | publishable key in the site build, secret key as the `POLLAR_SECRET_KEY` edge secret |
+| Check | `check_application_readiness` | `ready: true` (3/3 required steps) |
+
+Verified: `GET sdk.api.pollar.xyz/v3/applications/config` with the publishable key answers the app config from the live
+origin and `403 ORIGIN_NOT_ALLOWED` from any other origin; `GET server.api.pollar.xyz/v3/wallets` with the secret key
+answers 200, so `pollar-topup` checks every payment's sender against this app's real Pollar wallets.
+
 ## Secrets and deploy
 
 ```bash
