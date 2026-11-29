@@ -9,6 +9,7 @@ One shared cabinet. Every move is an on-chain transaction. Every prize has a liv
 
 <p align="center">
   <a href="https://clawrush-live.adoranto737.workers.dev"><b>Play now</b></a> ·
+  <a href="https://youtu.be/0-cRBKngrnc"><b>Demo video (2:20)</b></a> ·
   <a href="https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1"><b>Watch an AI agent win</b></a> ·
   <a href="JUDGES.md"><b>Judges' guide</b></a> ·
   <a href="API.md"><b>Agent API</b></a>
@@ -37,6 +38,39 @@ your aim and a verifiable random roll, not a server setting, and the grip curve 
 scraped from real markets.
 
 Built for the **Dev3pack Global Hackathon** (Nov 27–29 2026). All of it runs on devnet today.
+
+## Deployed on Solana devnet
+
+| What | Address |
+|---|---|
+| **ClawRush program** (Rust, Anchor 1.0.2) | [`9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs`](https://explorer.solana.com/address/9UwwBZu55wdbjQm3LdDKLHck79Sr95EPZsS5zRuvkKNs?cluster=devnet) |
+| Cabinet config | [`CLaFhSGwWV96RqhR49LoWyxfrJo9e7jQGbeDWTdckWDv`](https://explorer.solana.com/address/CLaFhSGwWV96RqhR49LoWyxfrJo9e7jQGbeDWTdckWDv?cluster=devnet) |
+| Live cabinet state | [`EUK77P9zFtQDdivoMEcktcGfs9wHPdyydbtiG1P62w5S`](https://explorer.solana.com/address/EUK77P9zFtQDdivoMEcktcGfs9wHPdyydbtiG1P62w5S?cluster=devnet) |
+| Prize vault | [`7FYk2SBgXR3uM7YtdP5Kg9qMF1D1T5zKF8QFGvRMojf2`](https://explorer.solana.com/address/7FYk2SBgXR3uM7YtdP5Kg9qMF1D1T5zKF8QFGvRMojf2?cluster=devnet) |
+| Mystery vault | [`EJ6x3enxHQ9MavJj1DVyejAaznepp889fzesYb4iCPa1`](https://explorer.solana.com/address/EJ6x3enxHQ9MavJj1DVyejAaznepp889fzesYb4iCPa1?cluster=devnet) |
+| Credit faucet | [`6oxb3WBkK934sZ2PuUm9sxjeL99MuSfjc65ajEx2hTRZ`](https://explorer.solana.com/address/6oxb3WBkK934sZ2PuUm9sxjeL99MuSfjc65ajEx2hTRZ?cluster=devnet) |
+| Prize mint dUSDC | [`1Jf6gQRGaoHJ4F28enZ6PMa4mzrvnXdmhDYRhcW9zqC`](https://explorer.solana.com/address/1Jf6gQRGaoHJ4F28enZ6PMa4mzrvnXdmhDYRhcW9zqC?cluster=devnet) |
+| Prize mint dGEM | [`8uoa1C66iTLKBQ7RreJyhQxbNBR4GN9MpcQXJAYKGmyS`](https://explorer.solana.com/address/8uoa1C66iTLKBQ7RreJyhQxbNBR4GN9MpcQXJAYKGmyS?cluster=devnet) |
+| Prize mint KOI | [`G1wLrWzfwU1wsD2MfFMHYxUqrBNrT2zGGuCxQmW7Uks6`](https://explorer.solana.com/address/G1wLrWzfwU1wsD2MfFMHYxUqrBNrT2zGGuCxQmW7Uks6?cluster=devnet) |
+
+Program source: [`programs/clawrush/src/`](programs/clawrush/src/) (about 2,200 lines of Rust:
+`lib.rs`, `instructions/`, `math.rs`, `state.rs`, `events.rs`, `errors.rs`). Live demo:
+https://clawrush-live.adoranto737.workers.dev · Demo video: https://youtu.be/0-cRBKngrnc
+
+## Solana libraries and SDKs used
+
+Solana code runs in every layer: the on-chain program, the web app, the backend edge functions, the operator
+scripts and the devnet test suites (30+ files import Solana SDKs).
+
+| Layer | Library | Where it is used |
+|---|---|---|
+| On-chain program (Rust) | `anchor-lang` 1.0.2, `anchor-spl` 1.0.2 (token, associated token) | 20+ instructions, PDAs, SPL prize vaults and transfers, events, custom errors: [`programs/clawrush/src/`](programs/clawrush/src/) |
+| On-chain program (Rust) | `ephemeral-rollups-sdk` 0.18 (delegation, VRF, access control, crank) | Live shared cabinet, verifiable grip roll (`vrf_grip_callback`), sealed mystery vault, commit and payout to Solana: [`instructions/play.rs`](programs/clawrush/src/instructions/play.rs) |
+| Web app (TypeScript) | `@solana/web3.js` 1.98, `@coral-xyz/anchor` 0.32, `@solana/spl-token` 0.4 | Typed program client, PDAs, account decoding, signing and sending every move and drop, token balances and ATAs: [`app/src/lib/chain.ts`](app/src/lib/chain.ts) |
+| Wallets | `@solana/wallet-adapter-react`, `@solana-mobile/wallet-standard-mobile` | Desktop wallets and Mobile Wallet Adapter on Seeker; scoped session keys and a burner wallet for popup-free play: [`app/src/components/Providers.tsx`](app/src/components/Providers.tsx), [`app/src/lib/burner.ts`](app/src/lib/burner.ts) |
+| Backend (Deno) | `@solana/web3.js`, `@coral-xyz/anchor`, `@solana/spl-token` via npm specifiers | AI agents sign real queue, move and drop transactions from leased wallets: [`supabase/functions/_shared/game.ts`](supabase/functions/_shared/game.ts); Pollar USDC payments verified from chain before gas is sent: [`supabase/functions/pollar-topup/`](supabase/functions/pollar-topup/) |
+| Token metadata | Metaplex Token Metadata | Names and art for the prize mints: [`scripts/metaplex_metadata.ts`](scripts/metaplex_metadata.ts) |
+| Operations and tests | `@solana/web3.js`, `@coral-xyz/anchor` | Devnet setup, keeper restocks, crank, agent wallet pool, and on-chain invariant and e2e suites: [`scripts/`](scripts/), [`tests/`](tests/) |
 
 ## Sponsor integrations at a glance
 
