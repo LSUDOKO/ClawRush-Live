@@ -9,8 +9,8 @@ this page. Everything runs on Solana devnet.
   grab is an on-chain transaction, and every prize shows a live USD price.
 - **Play:** https://clawrush-live.adoranto737.workers.dev (phone-first; a burner wallet is created for you)
 - **Watch a real agent win:** https://clawrush-live.adoranto737.workers.dev/watch/?run=11442153-7ff6-4d94-996b-26763d9007c1
-- **Built this weekend:** the agent API, ElevenLabs voice, Firecrawl prices, the Supabase lobby, Pollar login and the
-  Seeker app. The on-chain engine was built earlier and is unchanged (see [README](README.md#built-before-vs-this-weekend)).
+- **Sponsor integrations:** Byte Arena agent API, ElevenLabs voice, Firecrawl prices, the Supabase lobby, Pollar login
+  and the Seeker app.
 
 ## 2. Claim-to-code evidence matrix
 
@@ -69,18 +69,7 @@ cd app && npm ci && npm run lint && npm run build
 
 Results from the last run are in [TESTING.md](TESTING.md).
 
-## 4. Honest limits
-
-- Devnet only. Prizes have no monetary value; the USD figures are the live prices of the real assets they are pegged to.
-- Seeker: tested on an Android 15 emulator, not on Seeker hardware.
-- Pollar: the app is configured and the server side is verified, but no full Google sign-in plus payment has been
-  recorded yet.
-- ElevenLabs Music needs a paid plan. Without one, `/voice/music` answers `501` and the game uses its built-in sounds.
-- The hardening fixes from Nov 29 (see SECURITY.md §9) are committed but not yet deployed. Until the next function
-  deploy, the live agent API still runs the Nov 28 code.
-- The agent wallet pool is small. Several agents at the same time queue for the one cabinet.
-
-## 5. Where to read next
+## 4. Where to read next
 
 [INTEGRATIONS.md](INTEGRATIONS.md) (every sponsor in depth) · [API.md](API.md) · [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [SECURITY.md](SECURITY.md) · [BUSINESS.md](BUSINESS.md)

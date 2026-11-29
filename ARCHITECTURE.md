@@ -106,7 +106,7 @@ sequenceDiagram
 
 Schema: `supabase/migrations/`.
 
-## MagicBlock primitives used
+## Rollup primitives used
 
 | Primitive | Used for | Code |
 |---|---|---|
@@ -118,7 +118,7 @@ Schema: `supabase/migrations/`.
 | **Crank** (ER scheduler) | Ends overdue turns every 3 s | `schedule_crank` (`ScheduleCrankCpi`) → `crank_tick` |
 | **TEE auth token** | Every sending client gets a token from a signed challenge | `getAuthToken` in `app/src/lib/chain.ts` (`erFor`), `scripts/lib/common.ts`, `tests/invariants.ts` |
 
-Not used: **Magic Router** (clients open two direct connections, see below) and **MagicBlock Session Keys**
+Not used: **Magic Router** (clients open two direct connections, see below) and **SDK session keys**
 (ClawRush stores its own scoped key in the profile, decision 5).
 
 ## Endpoints and program IDs
@@ -166,7 +166,7 @@ flowchart LR
     PROF_L1["PlayerProfile (at rest)"]
     KR["KeeperRole"]
   end
-  subgraph ER["MagicBlock TEE Ephemeral Rollup"]
+  subgraph ER["TEE Ephemeral Rollup"]
     CAB["CabinetState (public)"]
     MYS[("MysteryVault (private permission)")]
     PROF_ER["PlayerProfile (delegated)"]
@@ -190,7 +190,7 @@ flowchart LR
 sequenceDiagram
   participant P as Player (session key)
   participant ER as TEE ER
-  participant V as MagicBlock VRF
+  participant V as VRF
   participant L1 as Solana devnet
   P->>ER: join_queue (spend 1 credit, start turn or enqueue)
   loop 15 s turn

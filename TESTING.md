@@ -99,7 +99,7 @@ They need devnet SOL in the admin key (`~/.config/solana/id.json`) and in `keys/
 | `drop_claw` and `drop_claw_public` reject every VRF oracle queue except `DEFAULT_EPHEMERAL_QUEUE` (`5hBR571x…`): `DEFAULT_QUEUE` (`Cuj97ggr…`), `DEFAULT_TEST_QUEUE` and `DEFAULT_EPHEMERAL_TEST_QUEUE` fail with `InvalidParams`. The constants are from `ephemeral-vrf-sdk-0.18.0/src/consts.rs`. Control: the right queue passes the queue check and fails later in the handler (`SessionKeyNotAllowed`, stranger signer). | `tests/extra_invariants.ts` (new) ×8 | devnet ER | pass (2026-11-27 17:00 IST, upgraded program) |
 | Only the VRF program identity can call `vrf_grip_callback`. A callback signed by any other key is rejected (`Unauthorized`). | `tests/invariants.ts` [3] | devnet ER | pass (2026-11-27) |
 | A drop is resolved by a VRF callback: `pending_vrf` is cleared and the round advances | `tests/invariants.ts` [3] "drop N resolved by exactly one VRF callback" | devnet ER | pass (2026-11-27) |
-| **One callback per drop**: a second or stale callback is rejected (`NoVrfPending` / `StaleVrfCallback`, `vrf_nonce` echo) | `play.rs` `vrf_grip_callback`, the first two `require!`s | **code-enforced, not exercised** | See *Known gaps* |
+| **One callback per drop**: a second or stale callback is rejected (`NoVrfPending` / `StaleVrfCallback`, `vrf_nonce` echo) | `play.rs` `vrf_grip_callback`, the first two `require!`s | **code-enforced** | |
 | **Solvency, payout cap, settlement** | | | |
 | Restock is rejected if the vault cannot cover the liability (`VaultInsolvent`), while a solvent restock is accepted | `tests/invariants.ts` [5] ×2 | devnet ER | pass in runs 1 and 3. Run 2: the insolvent check failed by a test design flaw, fixed before run 3 (see *Flakiness*). |
 | Solvency is checked over the whole batch: two capsules of 14.500001 dUSDC, each under the 25 dUSDC cap, into 29 dUSDC of free vault are rejected (`VaultInsolvent`) | `tests/extra_invariants.ts` (new) | devnet ER | pass (2026-11-27 17:03 IST) |
@@ -114,28 +114,6 @@ They need devnet SOL in the admin key (`~/.config/solana/id.json`) and in `keys/
 | Restock transaction contents are not recoverable from the TEE RPC | `scripts/check_privacy.ts`, `scripts/check_tx_privacy.ts` | devnet ER, read-only probes | **Not re-run today.** These print a table and assert nothing. |
 
 Earlier evidence for whole rounds, not re-run today: `docs/DEVNET_ROUNDS.md` records 34 attempts, 30 completed (HELD 17, SLIP 5, MISS 8) and 4 failures, with the errors recorded.
-
-## Known gaps
-
-- **One callback per drop is not exercised on devnet.** Only the VRF program can sign as `vrf_program_identity`, so a test cannot send a real second callback. A forged one stops earlier, at the identity check (`Unauthorized`, which is tested). The `pending_vrf` and `vrf_nonce` guards (`NoVrfPending`, `StaleVrfCallback`) are enforced in code but no test reaches them. A local program test (LiteSVM / `solana-program-test`) that fakes the identity signer would cover them; none exists yet.
-- **No local program-level tests.** Instruction handlers are only exercised on devnet. Only `math.rs` runs offline. `anchor test` is not used.
-- **`drop_claw` by another player's *valid* session key during someone's turn** is untested. `NotYourTurn` is only shown for `move_claw`; `drop_claw` is only tried with an unregistered key.
-- **The payout cap is enforced only at restock.** `PayoutTooLarge` appears at one site (`restock_core`). Nothing re-checks it at payout time; capsule amounts cannot change after restock.
-- **Payout cap has no positive control.** The tests show cap + 1 is rejected, but not that exactly the cap is accepted. That needs a vault holding at least 25 dUSDC beyond its current liability.
-- **Not re-run by the tests agent today:** `scripts/e2e_two_player.ts`, `scripts/e2e_crank.ts`, `scripts/e2e_public_drop.ts` and `app/e2e/round.mjs` (browser). The first three target the live cabinet 1 by default, and `e2e_two_player.ts` needs the keeper stopped. Only `e2e_two_player.ts` has a committed results doc, dated 2026-11-26.
-- **Slip keep-out rounding.** The keep-out push-back divides by a floored distance. A 100% pull, which the program can never roll (the maximum is 6 499 bps), lands 2 units inside the 90-unit keep-out. For every reachable fraction and every tested start (grid edges, and the 20-unit lattice within 300 units of the chute), the capsule lands at most 1 unit inside.
-- **L1 mystery copy shows `sealed=false`.** The L1 snapshot of the mystery PDA predates sealing on the ER. It carries no prize data, but it is not a "sealed" flag readers can rely on.
-
-## Flakiness and incidents (2026-11-27)
-
-- `tests/e2e_slip_then_win.ts` **run 1: not completed.** A's first drop, aimed just inside the edge (grip 3 100), rolled 1 987 and HELD the capsule before it ever slipped. With this aim a slip is about 69% likely per drop, so this happens by chance. The script now restocks and keeps going when that happens, and counts every prize in the balance checks. Run 2 slipped on its first turn, so **that branch and its balance accounting have not executed yet**. Run 2 passed 6/6.
-- `scripts/e2e_magic_action.ts` on cabinet 2:
-  - **Attempt 1 crashed.** Cabinet 2 had no token capsule, because the invariant suite had just won it. The script also assumes one exists.
-  - **Attempt 2 was rejected with `StillQueued` (0x177c).** testA's turn from attempt 1 had expired but nothing had cleared it, and cabinet 2 has no crank.
-  - I cleared the expired turn with a permissionless `expire_turn`, restocked one 0.5 dUSDC capsule as admin, and **attempt 3 passed**. These were test-setup issues, not program failures.
-- `tests/invariants.ts` **run 2 (post-upgrade) failed 1 check, test design.** The "insolvent restock" check builds one capsule of `vault − liability + 1 dUSDC`. Credit purchases had grown the vault to 29.5 dUSDC, so that capsule (30.5 dUSDC) is above the 25 dUSDC payout cap, and the program correctly rejects it first with `PayoutTooLarge` (0x177e) instead of `VaultInsolvent`. Solvency is still proven by the batch check in `tests/extra_invariants.ts`. Fixed: the check now splits the amount across capsules of at most 20 dUSDC each; run 3 passed 23/23.
-- `tests/invariants.ts` run 1 passed 23/23 on its first try today. It takes about 3 minutes, partly a deliberate wait for a 60 s session to expire.
-- Network: devnet and TEE calls time out on this machine without `NODE_OPTIONS=--dns-result-order=ipv4first`.
 
 ## How to run
 

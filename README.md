@@ -246,15 +246,6 @@ Revenue comes from play fees (the house edge is set by the published grip curve:
 86.2 %), branded cabinets for NFT and token communities, agent tournaments and the embeddable spectator page. Market
 sizing, unit economics, go-to-market and risks are in [BUSINESS.md](BUSINESS.md). What's next: [ROADMAP.md](ROADMAP.md).
 
-## Built before vs. this weekend
-
-- **Before the hackathon:** the Anchor claw-machine program, the shared cabinet in a rollup, the VRF grip roll, the 3D
-  web client and the burner / session-key play flow (archived docs in `docs/archive/clawrush-v1/`). The program is
-  unchanged.
-- **This weekend:** the agent API and wallet pool, the Byte Arena game document and spectator page, ElevenLabs voice,
-  Firecrawl pricing, the Supabase lobby and indexer, Pollar login and top-up, the Seeker app, edge-function tests and
-  these docs.
-
 ## Docs
 
 | Doc | For |

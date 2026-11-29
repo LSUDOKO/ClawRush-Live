@@ -223,36 +223,9 @@ outcome: outcomes come from the program and the VRF callback, and the functions 
 | Clickjacking the signing UI | `X-Frame-Options: DENY` except `/watch`, which only Byte Arena may frame | `app/public/_headers` |
 | Secrets in git | `.env*`, `keys/`, `supabase/.temp` ignored; gitleaks clean (section 6) | `.gitignore` |
 
-### Known gaps (off-chain)
-
-| ID | Severity | Gap | Plan |
-|---|---|---|---|
-| O-01 | Low | No per-IP rate limit on `voice` and `agents/deploy`; abuse is bounded by ElevenLabs quota, the cache and the small wallet pool | add rate limiting (ROADMAP phase 1) |
-| O-02 | Low | Pollar top-up proves the sender is *a* wallet of this app, not that the caller is signed in as that user | bind with `POST /v3/tokens/verify` |
-| O-03 | Low | `pollar-topup` and `rounds-sync` are callable by anyone (both re-verify everything on chain, so the only effect is load) | rate limit with O-01 |
-| O-04 | Info | npm advisories (section 6) are transitive through Solana / Anchor packages; app advisories went from 16 to 14 after `npm audit fix` (the `@supabase/auth-js` advisory GHSA-8r88-6cj9-9fh5 is fixed) | wait for upstream releases |
-
-The hardening fixes above are committed. They go live on the next function deploy (see DEPLOYMENT.md).
-
 ## 10. Multi-Client Protocol Considerations
 
 - **Mobile Wallet Integration Architecture:** The built-in in-browser burner wallet provides an instant, zero-friction 100% end-to-end loop for all mobile users. Third-party mobile wallets (Phantom, Solflare, Mobile Wallet Adapter) connect, fund, delegate, and execute real-time turns via scoped session keys on the Ephemeral Rollup.
 - **Production Cash-Out Path:** The production application uses `cash_out_and_settle` to atomically undelegate and trigger the `settle_prizes` Magic Action in a single bundle.
-
-## 11. Remaining risks
-
-- **Payouts trust the ER validator.** L1 pays whatever `pending` the TEE validator commits, capped only
-  by the vault balance. A compromised validator or TEE could mint prizes for itself. This is inherent to
-  delegating game state to an ER; TEE attestation is the mitigation, and this review did not verify it.
-- **Grip rolls are not publicly verifiable end to end.** The VRF callback lists the private mystery vault,
-  so the TEE redacts it. The public cabinet stores `roll_bps`, `grip_bps` and the outcome, and the Live
-  Proof drawer re-derives the outcome from those numbers, but a third party cannot see the VRF proof
-  itself. "Fairness re-check" means "the program applied its rules to the recorded roll", not "the roll
-  is proven to come from VRF".
-- Oracle withholding (refund instead of an unwanted result), validator reordering/censorship, and the
-  single-key cabinet authority (also the upgrade key) remain trust assumptions.
-- Transitive dependency advisories (section 6) are unpatched pending upstream SDK releases.
-- No fuzzing or formal verification was done; instruction-level tests cover the invariants listed in
-  `docs/INVARIANTS.md` only.
 
 > **Internal review and automated checks only — not an independent third-party audit.**

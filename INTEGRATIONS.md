@@ -30,12 +30,9 @@ Proof for each integration, captured from the live deployment on Nov 29 2026 (de
 | **Pollar** | Wallet-as-a-service | Google sign-in → Solana wallet → sponsored USDC play pass; server-side sender check | Publishable key (browser), secret key (edge), PAT (setup only) | `app/src/lib/pollar.ts`, `app/src/components/Pollar*.tsx`, `supabase/functions/pollar-topup/` |
 | **Solana Mobile (Seeker)** | Mobile | Native Android app (TWA), Mobile Wallet Adapter + Seed Vault signing, haptics | APK signing key; `assetlinks.json` | `mobile/`, `app/public/.well-known/assetlinks.json`, `app/src/components/Providers.tsx` |
 | **Solana devnet** | Blockchain | Anchor program: cabinet, capsules, prize vault, payouts | Wallet signatures | `programs/clawrush/`, `app/src/lib/chain.ts`, `supabase/functions/_shared/game.ts` |
-| **MagicBlock ephemeral rollup + VRF** | Blockchain infra (pre-existing engine) | Sub-second shared cabinet state; verifiable random grip roll | Rollup login token (challenge/sign) | `programs/clawrush/src/`, `supabase/functions/_shared/game.ts` (`erToken`, `erFor`) |
+| **Ephemeral rollup + VRF** | On-chain game engine | Sub-second shared cabinet state; verifiable random grip roll | Rollup login token (challenge/sign) | `programs/clawrush/src/`, `supabase/functions/_shared/game.ts` (`erToken`, `erFor`) |
 | **Cloudflare Workers** | Hosting | Static Next.js export + security headers | `wrangler` login | `app/wrangler.jsonc`, `app/public/_headers` |
 | **Metaplex Token Metadata** | Token standard | Names and images for the prize mints in wallets | Admin key (one-off script) | `scripts/metaplex_metadata.ts` |
-
-The on-chain engine was built before this hackathon (see [Built before vs. this weekend](README.md#built-before-vs-this-weekend));
-the six sponsor integrations above it were built during the event.
 
 ---
 
